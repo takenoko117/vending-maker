@@ -1099,9 +1099,9 @@ body.env-night .recycle-bin-photo {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  bottom: 10px;
+  bottom: 18px;
   z-index: 30;
-  width: min(420px, calc(100% - 20px));
+  width: min(440px, calc(100% - 24px));
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1244,19 +1244,20 @@ body.env-night .recycle-bin-photo {
 
 .card-photo-stage {
   position: relative;
-  height: 132px;
+  height: 148px;
   border-radius: 11px;
   background: radial-gradient(circle at 50% 45%, #ffffff 0%, #e8eff6 74%, #cbd5e1 100%);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 8px;
+  padding: 6px;
   overflow: hidden;
 }
 
 .card-photo-stage img {
-  max-height: 116px;
-  max-width: 100%;
+  height: 94%;
+  width: auto;
+  max-width: 96%;
   object-fit: contain;
   filter: drop-shadow(0 6px 8px rgba(15, 23, 42, 0.28));
   transition: transform 0.18s ease;
@@ -1928,6 +1929,12 @@ body.env-night .recycle-bin-photo {
 .toast.hidden { display: none; }
 
 /* ================= RESPONSIVE ================= */
+@media (min-width: 1021px) {
+  .workspace.mode-build .machine-assembly {
+    padding-left: 94px;
+  }
+}
+
 @media (min-width: 681px) and (max-height: 920px) {
   .workspace.mode-build .vending-machine {
     width: min(530px, calc(100% - 104px));
@@ -1936,8 +1943,7 @@ body.env-night .recycle-bin-photo {
   .workspace.mode-build .vm-tier-top .vm-shelf-grid { height: 82px; }
   .workspace.mode-build .vm-tier-middle .vm-shelf-grid { height: 78px; }
   .workspace.mode-build .vm-tier-bottom .vm-shelf-grid { height: 66px; }
-  .workspace.mode-build .card-photo-stage { height: 118px; }
-  .workspace.mode-build .card-photo-stage img { max-height: 104px; }
+  .workspace.mode-build .card-photo-stage { height: 132px; }
 }
 
 @media (min-width: 681px) and (max-height: 820px) {
@@ -1949,17 +1955,17 @@ body.env-night .recycle-bin-photo {
   .workspace.mode-build .vm-tier-middle .vm-shelf-grid { height: 70px; }
   .workspace.mode-build .vm-tier-bottom .vm-shelf-grid { height: 58px; }
   .workspace.mode-build .build-overlay {
-    bottom: 8px;
-    width: min(390px, calc(100% - 18px));
+    bottom: 14px;
+    width: min(400px, calc(100% - 20px));
     gap: 6px;
   }
   .workspace.mode-build .drink-card {
     padding: 8px;
     gap: 6px;
   }
-  .workspace.mode-build .card-photo-stage { height: 102px; }
-  .workspace.mode-build .card-photo-stage img { max-height: 90px; }
+  .workspace.mode-build .card-photo-stage { height: 118px; }
 }
+
 @media (max-width: 1020px) {
   .workspace {
     grid-template-columns: 1fr;
@@ -2003,32 +2009,33 @@ body.env-night .recycle-bin-photo {
     white-space: nowrap;
   }
   .brand-sub,
+  .brand-title-extra,
   .btn-label {
     display: none;
   }
   .topbar-controls {
-    gap: 4px;
+    gap: 3px;
   }
   .control-pill {
     padding: 2px;
     gap: 2px;
   }
   .pill-btn {
-    padding: 4px 6px;
+    padding: 3px 5px;
     font-size: 11px;
   }
   .body-picker {
-    padding: 4px 6px;
-    gap: 4px;
+    padding: 3px 5px;
+    gap: 3px;
   }
   .swatch {
-    width: 14px;
-    height: 14px;
+    width: 13px;
+    height: 13px;
     border-width: 1.5px;
   }
   .icon-btn {
-    padding: 4px 7px;
-    font-size: 12px;
+    padding: 4px 6px;
+    font-size: 11.5px;
   }
 
   .workspace {
@@ -2039,15 +2046,45 @@ body.env-night .recycle-bin-photo {
     height: calc(100vh - 46px);
     height: calc(100dvh - 46px);
   }
-  .stage-panel {
-    min-height: calc(100dvh - 46px);
+  .workspace.mode-complete .stage-panel {
+    min-height: auto;
   }
-  .street-backdrop {
-    padding: 8px 6px 14px;
+  .workspace.mode-complete .street-backdrop {
+    padding: 12px 6px 16px;
+    align-items: center;
+  }
+
+  /* Portrait Build Mode: Big 2-Choice Cards at TOP, Vending Machine filling below */
+  .workspace.mode-build .street-backdrop {
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 8px 6px 0;
+  }
+  .workspace.mode-build .build-overlay {
+    order: 1;
+    position: relative;
+    left: auto;
+    bottom: auto;
+    transform: none;
+    width: min(420px, calc(100% - 4px));
+    max-width: none;
+    flex-shrink: 0;
+    gap: 6px;
+    z-index: 25;
+  }
+  .workspace.mode-build .machine-assembly {
+    order: 2;
+    flex: 1;
+    align-items: flex-start;
+    justify-content: center;
+    width: 100%;
+    min-height: 0;
   }
 
   .vending-machine {
-    width: min(440px, calc(100vw - 14px));
+    width: min(440px, calc(100vw - 12px));
   }
   .vm-side-depth {
     display: none;
@@ -2101,12 +2138,6 @@ body.env-night .recycle-bin-photo {
     height: 1.5px;
   }
 
-  .build-overlay {
-    bottom: 6px;
-    width: calc(100% - 12px);
-    max-width: 390px;
-    gap: 6px;
-  }
   .toast {
     top: 52px;
   }
@@ -2114,36 +2145,47 @@ body.env-night .recycle-bin-photo {
     gap: 8px;
   }
   .drink-card {
-    padding: 8px;
+    padding: 7px;
     gap: 6px;
     border-radius: 14px;
   }
   .card-photo-stage {
-    height: 112px;
-    padding: 6px;
+    height: clamp(148px, 24dvh, 215px);
+    padding: 4px;
     border-radius: 10px;
   }
   .card-photo-stage img {
-    max-height: 98px;
+    height: 94%;
+    max-height: none;
   }
   .card-name {
-    font-size: 12.5px;
+    font-size: 13px;
     line-height: 1.25;
     min-height: 2.5em;
   }
   .card-cta {
-    font-size: 12.5px;
-    padding: 7px 0;
+    font-size: 13px;
+    padding: 8px 0;
     border-radius: 9px;
   }
 }
 
-@media (max-height: 700px) and (max-width: 680px) {
-  .vm-tier-top .vm-shelf-grid { height: 58px; }
-  .vm-tier-middle .vm-shelf-grid { height: 54px; }
+@media (max-height: 720px) and (max-width: 680px) {
+  .workspace.mode-build .street-backdrop {
+    gap: 6px;
+    padding-top: 6px;
+  }
+  .vm-tier-top .vm-shelf-grid { height: 56px; }
+  .vm-tier-middle .vm-shelf-grid { height: 52px; }
   .vm-tier-bottom .vm-shelf-grid { height: 46px; }
-  .card-photo-stage { height: 92px; }
-  .card-photo-stage img { max-height: 80px; }
-  .drink-card { padding: 7px; gap: 5px; }
-  .card-cta { padding: 6px 0; }
+  .card-photo-stage {
+    height: clamp(135px, 23dvh, 175px);
+  }
+  .drink-card {
+    padding: 6px;
+    gap: 5px;
+  }
+  .card-cta {
+    padding: 6px 0;
+  }
 }

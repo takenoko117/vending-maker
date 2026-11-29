@@ -16,7 +16,7 @@
       <div class="brand-badge">
         <span class="brand-dot"></span>
         <div>
-          <h1>MY JIHANKI STUDIO</h1>
+          <h1>MY JIHANKI<span class="brand-title-extra"> STUDIO</span></h1>
           <p class="brand-sub">実売データ×実写DB 14列×3段 リアル自販機メーカー</p>
         </div>
       </div>
@@ -144,41 +144,6 @@
               <div class="vm-foot"></div>
               <div class="vm-foot"></div>
             </div>
-
-            <!-- BUILD MODE OVERLAY: Simple 2-Choice Cards Overlaid on Vending Machine -->
-            <div id="buildView" class="build-overlay">
-              <div class="build-hud">
-                <div class="build-hud-progress">
-                  <span class="step-badge" id="stepBadge">1 / 24</span>
-                  <div class="build-progress-track">
-                    <div class="build-progress-fill" id="buildProgFill"></div>
-                  </div>
-                </div>
-                <div class="build-hud-actions">
-                  <button id="btnUndo" class="hud-btn" type="button" title="1つ戻る" aria-label="1つ戻る" disabled>↩</button>
-                  <button id="btnReroll" class="hud-btn" type="button" title="別の2択にする" aria-label="別の2択にする">🔀</button>
-                  <button id="btnAutoFill" class="hud-btn" type="button" title="ランダム完成" aria-label="ランダム完成">⚡</button>
-                </div>
-              </div>
-
-              <div class="choice-cards" id="choiceCards">
-                <button class="drink-card" id="cardA" type="button" data-choice="A">
-                  <div class="card-photo-stage">
-                    <img id="imgA" alt="" />
-                  </div>
-                  <h3 class="card-name" id="nameA"></h3>
-                  <span class="card-cta">採用</span>
-                </button>
-
-                <button class="drink-card" id="cardB" type="button" data-choice="B">
-                  <div class="card-photo-stage">
-                    <img id="imgB" alt="" />
-                  </div>
-                  <h3 class="card-name" id="nameB"></h3>
-                  <span class="card-cta">採用</span>
-                </button>
-              </div>
-            </div>
           </div>
 
           <!-- Real Studio Cutout Photograph of a Japanese Roadside Recycle Bin -->
@@ -189,6 +154,41 @@
               class="recycle-bin-photo"
               draggable="false"
             />
+          </div>
+        </div>
+
+        <!-- BUILD MODE OVERLAY: Simple 2-Choice Cards -->
+        <div id="buildView" class="build-overlay">
+          <div class="build-hud">
+            <div class="build-hud-progress">
+              <span class="step-badge" id="stepBadge">1 / 24</span>
+              <div class="build-progress-track">
+                <div class="build-progress-fill" id="buildProgFill"></div>
+              </div>
+            </div>
+            <div class="build-hud-actions">
+              <button id="btnUndo" class="hud-btn" type="button" title="1つ戻る" aria-label="1つ戻る" disabled>↩</button>
+              <button id="btnReroll" class="hud-btn" type="button" title="別の2択にする" aria-label="別の2択にする">🔀</button>
+              <button id="btnAutoFill" class="hud-btn" type="button" title="ランダム完成" aria-label="ランダム完成">⚡</button>
+            </div>
+          </div>
+
+          <div class="choice-cards" id="choiceCards">
+            <button class="drink-card" id="cardA" type="button" data-choice="A">
+              <div class="card-photo-stage">
+                <img id="imgA" alt="" />
+              </div>
+              <h3 class="card-name" id="nameA"></h3>
+              <span class="card-cta">採用</span>
+            </button>
+
+            <button class="drink-card" id="cardB" type="button" data-choice="B">
+              <div class="card-photo-stage">
+                <img id="imgB" alt="" />
+              </div>
+              <h3 class="card-name" id="nameB"></h3>
+              <span class="card-cta">採用</span>
+            </button>
           </div>
         </div>
       </div>
