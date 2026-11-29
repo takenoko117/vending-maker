@@ -202,6 +202,11 @@ export class VendingMachineView {
    * hardware plates (vm_interior_back.jpg, vm_lower_<theme>.jpg, recycle_bin.png).
    */
   async exportPosterPng(state, analysis) {
+    const { dataUrl } = await this.exportPosterAsset(state, analysis);
+    return dataUrl;
+  }
+
+  async exportPosterAsset(state, analysis) {
     const W = 1520;
     const H = 1720;
     const canvas = document.createElement("canvas");
@@ -410,14 +415,15 @@ export class VendingMachineView {
     ctx.fillText("OFFICIAL SELECTION · 42 LANES", px + 24, py + 34);
     ctx.fillStyle = "#14171f";
     ctx.font = "900 32px 'Noto Sans JP', sans-serif";
-    ctx.fillText((state.machineName || "広告募集中").slice(0, 14), px + 24, py + ph * 0.56);
+    ctx.fillText((state.machineName || "広告募集中").slice(0, 14), px + 24, py + ph * 0.56, pw - 40);
     if (analysis) {
       ctx.fillStyle = "#586170";
       ctx.font = "700 13.5px 'Noto Sans JP', sans-serif";
       ctx.fillText(
         `${analysis.archetype.title} ｜ 想定月商 ¥${analysis.estimatedMonthlyRevenue.toLocaleString()}`,
         px + 24,
-        py + ph - 22
+        py + ph - 22,
+        pw - 40
       );
     }
 
@@ -447,7 +453,9 @@ export class VendingMachineView {
     ctx.font = "700 18px 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif";
     ctx.fillText("MY JIHANKI STUDIO — オリジナル自販機メーカー", W / 2, H - 38);
 
-    return canvas.toDataURL("image/png");
+    const dataUrl = canvas.toDataURL("image/png");
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    return { dataUrl, blob };
   }
 }
 

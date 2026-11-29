@@ -279,7 +279,14 @@
           <span class="stage-hint-dot" aria-hidden="true"></span>
           <span id="stageHintText"></span>
         </div>
-        <div class="stage-quick-actions" id="stageQuickActions"></div>
+        <div class="stage-quick-actions" id="stageQuickActions">
+          <button id="btnStageShareX" class="stage-share-pill" type="button">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+            </svg>
+            <span>売上結果・Xで共有</span>
+          </button>
+        </div>
       </div>
     </section>
 
@@ -361,6 +368,12 @@
           </div>
 
           <div class="export-actions">
+            <button id="btnOpenResultModal" class="btn-x-share" type="button">
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+              </svg>
+              <span>売上結果・写真付きでXに共有</span>
+            </button>
             <button id="btnExportPng" class="btn-primary" type="button">
               <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -468,6 +481,15 @@
             <div id="statMakerBars" class="stat-bars"></div>
           </div>
 
+          <div class="stats-share-cta">
+            <button id="btnStatsShareX" class="btn-x-share" type="button">
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+              </svg>
+              <span>自販機の写真付きでXにポスト</span>
+            </button>
+          </div>
+
           <p class="data-footnote" id="dataFootnote"></p>
         </div>
       </div>
@@ -532,6 +554,100 @@
 
       <div class="catalog-count-bar" id="catalogCountBar">200商品を表示中</div>
       <div class="catalog-grid" id="catalogGrid"></div>
+    </div>
+  </div>
+
+  <!-- Completion Result & X Share Modal -->
+  <div id="resultModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="resultModalTitle">
+    <div class="modal-backdrop" id="resultModalBackdrop"></div>
+    <div class="result-modal-card">
+      <button id="btnCloseResultModal" class="result-close-btn" type="button" aria-label="閉じる">
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+
+      <!-- Centered Hero Monthly Revenue Banner -->
+      <div class="result-hero">
+        <div class="result-kicker">COMPLETED · 実売分析レポート</div>
+        <div class="result-revenue-label" id="resultModalTitle">想定月間売上</div>
+        <div class="result-revenue-row">
+          <strong class="result-revenue-value" id="resultRevenueValue">¥0</strong>
+          <span class="result-revenue-unit">/ 月</span>
+        </div>
+        <div class="result-archetype-pill" id="resultArchetypeTitle">都市型ゴールデン王道マシン</div>
+        <div class="result-kpi-strip">
+          <div class="result-kpi-chip">
+            <span>平均売価</span>
+            <strong id="resultAvgPrice">¥0</strong>
+          </div>
+          <div class="result-kpi-chip">
+            <span>無糖比率</span>
+            <strong id="resultSugarFree">0%</strong>
+          </div>
+          <div class="result-kpi-chip">
+            <span>HOT / COLD</span>
+            <strong id="resultTempRatio">0 / 42</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Vending Machine Photo + Share to X -->
+      <div class="result-body">
+        <div class="result-photo-panel">
+          <div class="result-photo-frame">
+            <div class="result-photo-loading" id="resultPhotoLoading">
+              <span class="result-spinner" aria-hidden="true"></span>
+              <span>自販機の写真を撮影中...</span>
+            </div>
+            <img id="resultPhotoImg" class="result-photo-img hidden" alt="完成したオリジナル自販機の写真" />
+          </div>
+          <div class="result-photo-caption">完成したオリジナル自販機（全42本）</div>
+        </div>
+
+        <div class="result-share-panel">
+          <p class="result-archetype-desc" id="resultArchetypeDesc"></p>
+
+          <div class="result-share-box">
+            <button id="btnResultShareX" class="btn-x-share large" type="button">
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+              </svg>
+              <span>自販機の写真付きで共有する（Xへポスト）</span>
+            </button>
+            <p class="result-share-note" id="resultShareNote">
+              写真を自動でコピーしてXの投稿画面を開きます（Ctrl+Vで写真添付）
+            </p>
+            <a id="resultFallbackXLink" class="result-fallback-link hidden" target="_blank" rel="noopener noreferrer">
+              Xの投稿画面が開かない場合はこちら
+            </a>
+          </div>
+
+          <div class="result-sub-actions">
+            <button id="btnResultDownloadPng" class="btn-secondary" type="button">
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span>写真を保存</span>
+            </button>
+            <button id="btnResultOpenStats" class="btn-secondary" type="button">
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="18" y1="20" x2="18" y2="10" />
+                <line x1="12" y1="20" x2="12" y2="4" />
+                <line x1="6" y1="20" x2="6" y2="14" />
+              </svg>
+              <span>実売分析の詳細</span>
+            </button>
+          </div>
+
+          <button id="btnResultExplore" class="result-dismiss-btn" type="button">
+            閉じて購入テスト・カスタマイズへ
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 

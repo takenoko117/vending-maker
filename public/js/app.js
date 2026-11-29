@@ -60,6 +60,11 @@ class VendingMakerApp {
 
     this.skippedByMatchup = {};
     this.toastTimer = null;
+    this.resultModalOpen = false;
+    this.resultShareAsset = null;
+    this.resultSharePromise = null;
+    this.resultRenderToken = 0;
+    this.revenueAnimFrame = null;
   }
 
   async init() {
@@ -291,6 +296,10 @@ class VendingMakerApp {
     document.getElementById("btnAutoFill").addEventListener("click", () => this.autoFillRemaining());
 
     window.addEventListener("keydown", (e) => {
+      if (this.resultModalOpen) {
+        if (e.key === "Escape") this.closeResultModal();
+        return;
+      }
       if (this.catalogCtx.open) {
         if (e.key === "Escape") this.closeCatalogModal();
         return;
@@ -404,11 +413,29 @@ class VendingMakerApp {
         },
         analysis
       );
-      const a = document.createElement("a");
-      a.href = dataUrl;
-      a.download = `my-jihanki-${Date.now()}.png`;
-      a.click();
+      this.downloadDataUrl(dataUrl, `my-jihanki-${Date.now()}.png`);
       this.showToast("自販機ポスター（PNG）を保存しました！");
+    });
+
+    // Completion Result & X Share Modal triggers & controls
+    const reopenResult = () => {
+      if (this.state.mode === "complete") {
+        this.openResultModal({ animateCountUp: false });
+      }
+    };
+    document.getElementById("btnStageShareX").addEventListener("click", reopenResult);
+    document.getElementById("btnOpenResultModal").addEventListener("click", reopenResult);
+    document.getElementById("btnStatsShareX").addEventListener("click", reopenResult);
+
+    document.getElementById("btnCloseResultModal").addEventListener("click", () => this.closeResultModal());
+    document.getElementById("resultModalBackdrop").addEventListener("click", () => this.closeResultModal());
+    document.getElementById("btnResultExplore").addEventListener("click", () => this.closeResultModal());
+    document.getElementById("btnResultShareX").addEventListener("click", () => this.shareToXWithPhoto());
+    document.getElementById("btnResultDownloadPng").addEventListener("click", () => this.downloadResultPhoto());
+    document.getElementById("btnResultOpenStats").addEventListener("click", () => {
+      this.closeResultModal();
+      const statsTab = document.querySelector('.side-tab[data-tab="stats"]');
+      if (statsTab) statsTab.click();
     });
   }
 
@@ -485,14 +512,23 @@ class VendingMakerApp {
     vendingAudio.playPlaceDrink();
 
     this.state.currentStep += 1;
+    let justCompleted = false;
     if (this.state.currentStep >= this.db.matchups.length) {
       this.state.mode = "complete";
+      justCompleted = true;
       vendingAudio.playCompleteFanfare();
-      this.showToast("全42本（14列×3段）のオリジナル自販機が完成しました");
     }
 
     this.saveState();
     this.renderAll();
+
+    if (justCompleted) {
+      setTimeout(() => {
+        if (this.state.mode === "complete") {
+          this.openResultModal({ animateCountUp: true });
+        }
+      }, 220);
+    }
   }
 
   undoStep() {
@@ -531,12 +567,17 @@ class VendingMakerApp {
     this.state.currentStep = this.db.matchups.length;
     this.state.mode = "complete";
     vendingAudio.playCompleteFanfare();
-    this.showToast("残りのスロットを自動で選定し、全42本が完成しました");
     this.saveState();
     this.renderAll();
+    setTimeout(() => {
+      if (this.state.mode === "complete") {
+        this.openResultModal({ animateCountUp: true });
+      }
+    }, 180);
   }
 
   resetAll() {
+    this.closeResultModal();
     this.state.mode = "build";
     this.state.currentStep = 0;
     this.state.picks = {};
@@ -850,6 +891,258 @@ class VendingMakerApp {
     document.getElementById("vendModal").classList.add("hidden");
     this.state.dispensedDrink = null;
     this.machineView.showDispensedInChute(null);
+  }
+
+  // ================= COMPLETION RESULT & X SHARE MODAL =================
+  downloadDataUrl(dataUrl, filename) {
+    const a = document.createElement("a");
+    a.href = dataUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  isMobileDevice() {
+    return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+  }
+
+  isMacPlatform() {
+    return /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || "");
+  }
+
+  buildXShareText(analysis) {
+    const customName =
+      this.state.machineName && this.state.machineName !== "広告募集中"
+        ? `「${this.state.machineName}」`
+        : "";
+    const lines = [
+      `オリジナル自販機${customName}が完成！`,
+      `タイプ：${analysis.archetype.title}`,
+      `実売分析の想定月間売上：¥${analysis.estimatedMonthlyRevenue.toLocaleString()} / 月（平均売価 ¥${analysis.avgPrice}・無糖比率 ${analysis.sugarFreePct}%）`,
+      "",
+      "#MYJIHANKISTUDIO #オリジナル自販機",
+    ];
+    const isPublicHttp =
+      (window.location.protocol === "http:" || window.location.protocol === "https:") &&
+      window.location.hostname !== "localhost" &&
+      window.location.hostname !== "127.0.0.1";
+    if (isPublicHttp) {
+      lines.push(`${window.location.origin}${window.location.pathname}`);
+    }
+    return lines.join("\n");
+  }
+
+  animateRevenueNumber(targetRevenue, animate) {
+    const el = document.getElementById("resultRevenueValue");
+    if (!el) return;
+    if (this.revenueAnimFrame) {
+      cancelAnimationFrame(this.revenueAnimFrame);
+      this.revenueAnimFrame = null;
+    }
+    if (!animate) {
+      el.textContent = `¥${targetRevenue.toLocaleString()}`;
+      return;
+    }
+
+    const duration = 760;
+    const start = performance.now();
+    const tick = (now) => {
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const current = Math.round((targetRevenue * eased) / 1000) * 1000;
+      el.textContent = `¥${(progress >= 1 ? targetRevenue : current).toLocaleString()}`;
+      if (progress < 1) {
+        this.revenueAnimFrame = requestAnimationFrame(tick);
+      } else {
+        this.revenueAnimFrame = null;
+      }
+    };
+    this.revenueAnimFrame = requestAnimationFrame(tick);
+  }
+
+  openResultModal({ animateCountUp = true } = {}) {
+    const analysis = analyzeMachine(this.state.slotsByTier, this.db.drinks);
+    if (!analysis) return;
+
+    this.resultModalOpen = true;
+    this.resultShareAsset = null;
+    const token = ++this.resultRenderToken;
+
+    document.getElementById("resultArchetypeTitle").textContent = analysis.archetype.title;
+    document.getElementById("resultArchetypeDesc").textContent = analysis.archetype.desc;
+    document.getElementById("resultAvgPrice").textContent = `¥${analysis.avgPrice}`;
+    document.getElementById("resultSugarFree").textContent = `${analysis.sugarFreePct}%`;
+    document.getElementById("resultTempRatio").textContent = `${analysis.hotCount} / ${analysis.coldCount}`;
+
+    const noteEl = document.getElementById("resultShareNote");
+    noteEl.classList.remove("is-success");
+    const shortcut = this.isMacPlatform() ? "⌘+V" : "Ctrl+V";
+    const supportsMobileFileShare =
+      this.isMobileDevice() && typeof navigator.share === "function" && typeof navigator.canShare === "function";
+    noteEl.textContent = supportsMobileFileShare
+      ? "自販機の写真を添付してXなどの共有メニューを開きます"
+      : `写真を自動でコピーしてXの投稿画面を開きます（${shortcut}で写真添付）`;
+
+    const fallbackLink = document.getElementById("resultFallbackXLink");
+    fallbackLink.classList.add("hidden");
+    fallbackLink.removeAttribute("href");
+
+    const photoImg = document.getElementById("resultPhotoImg");
+    const photoLoading = document.getElementById("resultPhotoLoading");
+    photoImg.classList.add("hidden");
+    photoLoading.classList.remove("hidden");
+
+    document.getElementById("resultModal").classList.remove("hidden");
+    this.animateRevenueNumber(analysis.estimatedMonthlyRevenue, animateCountUp);
+
+    const posterPromise = this.machineView.exportPosterAsset(
+      {
+        slotsByTier: this.state.slotsByTier,
+        drinksById: this.db.drinks,
+        bodyTheme: this.state.bodyTheme,
+        machineName: this.state.machineName,
+      },
+      analysis
+    );
+    this.resultSharePromise = posterPromise;
+
+    posterPromise
+      .then((asset) => {
+        if (token !== this.resultRenderToken) return;
+        this.resultShareAsset = asset;
+        photoImg.src = asset.dataUrl;
+        photoImg.classList.remove("hidden");
+        photoLoading.classList.add("hidden");
+      })
+      .catch(() => {
+        if (token !== this.resultRenderToken) return;
+        photoLoading.textContent = "写真プレビューの生成に失敗しました";
+      });
+  }
+
+  closeResultModal() {
+    this.resultModalOpen = false;
+    this.resultRenderToken += 1;
+    if (this.revenueAnimFrame) {
+      cancelAnimationFrame(this.revenueAnimFrame);
+      this.revenueAnimFrame = null;
+    }
+    const modal = document.getElementById("resultModal");
+    if (modal) modal.classList.add("hidden");
+  }
+
+  async ensureResultAsset(analysis) {
+    if (this.resultShareAsset) return this.resultShareAsset;
+    if (this.resultSharePromise) {
+      try {
+        const asset = await this.resultSharePromise;
+        if (asset) {
+          this.resultShareAsset = asset;
+          return asset;
+        }
+      } catch {}
+    }
+    const asset = await this.machineView.exportPosterAsset(
+      {
+        slotsByTier: this.state.slotsByTier,
+        drinksById: this.db.drinks,
+        bodyTheme: this.state.bodyTheme,
+        machineName: this.state.machineName,
+      },
+      analysis
+    );
+    this.resultShareAsset = asset;
+    return asset;
+  }
+
+  async downloadResultPhoto() {
+    const analysis = analyzeMachine(this.state.slotsByTier, this.db.drinks);
+    if (!analysis) return;
+    const asset = await this.ensureResultAsset(analysis);
+    this.downloadDataUrl(asset.dataUrl, `my-jihanki-${Date.now()}.png`);
+    this.showToast("自販機の写真（PNG）を保存しました！");
+  }
+
+  async shareToXWithPhoto() {
+    const analysis = analyzeMachine(this.state.slotsByTier, this.db.drinks);
+    if (!analysis) return;
+
+    const btn = document.getElementById("btnResultShareX");
+    const noteEl = document.getElementById("resultShareNote");
+    const fallbackLink = document.getElementById("resultFallbackXLink");
+    btn.disabled = true;
+
+    try {
+      const asset = await this.ensureResultAsset(analysis);
+      const shareText = this.buildXShareText(analysis);
+      const xIntentUrl = `https://x.com/intent/post?text=${encodeURIComponent(shareText)}`;
+      const filename = `my-jihanki-${Date.now()}.png`;
+
+      // 1. Mobile native Web Share API with attached vending machine PNG file
+      if (
+        this.isMobileDevice() &&
+        asset.blob &&
+        typeof navigator.share === "function" &&
+        typeof navigator.canShare === "function"
+      ) {
+        const file = new File([asset.blob], filename, { type: "image/png" });
+        if (navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: "MY JIHANKI STUDIO",
+              text: shareText,
+            });
+            noteEl.classList.add("is-success");
+            noteEl.textContent = "自販機の写真付きで共有メニューを開きました！";
+            return;
+          } catch (err) {
+            if (err && err.name === "AbortError") {
+              return;
+            }
+          }
+        }
+      }
+
+      // 2. Desktop / Web fallback: copy PNG to clipboard (or download if unsupported) + open X post composer
+      let copiedImage = false;
+      if (
+        asset.blob &&
+        navigator.clipboard &&
+        typeof navigator.clipboard.write === "function" &&
+        typeof ClipboardItem !== "undefined"
+      ) {
+        try {
+          await navigator.clipboard.write([
+            new ClipboardItem({ "image/png": asset.blob }),
+          ]);
+          copiedImage = true;
+        } catch {
+          copiedImage = false;
+        }
+      }
+
+      if (!copiedImage) {
+        this.downloadDataUrl(asset.dataUrl, filename);
+      }
+
+      const popup = window.open(xIntentUrl, "_blank", "noopener,noreferrer");
+      fallbackLink.href = xIntentUrl;
+      fallbackLink.classList.toggle("hidden", Boolean(popup));
+
+      const shortcut = this.isMacPlatform() ? "⌘+V" : "Ctrl+V";
+      noteEl.classList.add("is-success");
+      if (copiedImage) {
+        noteEl.textContent = `自販機の写真をコピーしました！Xの投稿欄で ${shortcut} を押して写真を貼り付けてください。`;
+        this.showToast(`写真をコピーしました！Xの投稿画面で ${shortcut} で貼り付けできます`);
+      } else {
+        noteEl.textContent = "自販機の写真を保存しました！開いたXの投稿画面に画像を添付してポストしてください。";
+        this.showToast("自販機の写真を保存し、Xの投稿画面を開きました！");
+      }
+    } finally {
+      btn.disabled = false;
+    }
   }
 
   showToast(msg) {
