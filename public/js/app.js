@@ -58,6 +58,7 @@ class VendingMakerApp {
       onButtonPress: (tier, idx) => this.handlePushButton(tier, idx),
     });
 
+    this.skippedByMatchup = {};
     this.toastTimer = null;
   }
 
@@ -109,19 +110,16 @@ class VendingMakerApp {
   }
 
   /**
-   * Draw a crisp 2-drink rival pair from a pool of 8-9 drinks.
+   * Draw a crisp 2-drink rival pair from a pool of drinks.
    * Prefers two different brands/manufacturers or distinct flavors, and avoids
-   * repeating the immediately previous pair when rerolling.
+   * repeating previously skipped/rejected drinks when possible.
    */
-  drawPairForMatchup(matchup, avoidPair = null) {
-    const pool = (matchup.pool_ids || [matchup.drink_a_id, matchup.drink_b_id]).filter(
-      (id) => this.db.drinks[id]
-    );
+  drawPairFromIds(candidateIds, avoidPair = null) {
+    const pool = candidateIds.filter((id) => this.db.drinks[id]);
     if (pool.length <= 2) return [pool[0], pool[1] || pool[0]];
 
     const shuffled = [...pool].sort(() => Math.random() - 0.5);
 
-    // Pick first drink (avoiding exact repeat of previous pair if possible)
     let first = shuffled[0];
     if (avoidPair && shuffled.length >= 4) {
       const fresh = shuffled.filter((id) => !avoidPair.includes(id));
@@ -131,7 +129,6 @@ class VendingMakerApp {
     }
 
     const d1 = this.db.drinks[first];
-    // Prefer a rival from a different manufacturer or brand for a spicier matchup!
     const rest = shuffled.filter((id) => id !== first);
     const diffMaker = rest.filter(
       (id) =>
@@ -148,6 +145,33 @@ class VendingMakerApp {
     const second =
       diffMaker[0] || diffBrand[0] || freshRest[0] || rest[0];
     return [first, second];
+  }
+
+  drawPairForMatchup(matchup, avoidPair = null, skippedSet = null) {
+    const basePool = (matchup.pool_ids || [matchup.drink_a_id, matchup.drink_b_id]).filter(
+      (id) => this.db.drinks[id]
+    );
+
+    if (skippedSet && skippedSet.size > 0) {
+      // 1. Try unseen drinks from the same category pool first
+      const unseenInPool = basePool.filter((id) => !skippedSet.has(id));
+      if (unseenInPool.length >= 2) {
+        return this.drawPairFromIds(unseenInPool, avoidPair);
+      }
+
+      // 2. If user skipped the whole category pool, broaden to unseen drinks in the same shelf tier
+      const unseenInTier = Object.values(this.db.drinks)
+        .filter((d) => d.tier === matchup.tier && !skippedSet.has(d.id))
+        .map((d) => d.id);
+      if (unseenInTier.length >= 2) {
+        return this.drawPairFromIds(unseenInTier, avoidPair);
+      }
+
+      // 3. Exhausted all drinks in this tier: reset skipped history for this matchup
+      skippedSet.clear();
+    }
+
+    return this.drawPairFromIds(basePool, avoidPair);
   }
 
   ensureDrawnPairs() {
@@ -263,7 +287,7 @@ class VendingMakerApp {
     document.getElementById("cardB").addEventListener("click", () => this.pickChoice("B"));
 
     document.getElementById("btnUndo").addEventListener("click", () => this.undoStep());
-    document.getElementById("btnReroll").addEventListener("click", () => this.rerollCurrentMatchup());
+    document.getElementById("btnSkip").addEventListener("click", () => this.skipCurrentPair());
     document.getElementById("btnAutoFill").addEventListener("click", () => this.autoFillRemaining());
 
     window.addEventListener("keydown", (e) => {
@@ -279,9 +303,9 @@ class VendingMakerApp {
       } else if (e.key === "ArrowRight" || e.key.toLowerCase() === "b") {
         e.preventDefault();
         this.pickChoice("B");
-      } else if (e.key.toLowerCase() === "r") {
+      } else if (e.key.toLowerCase() === "r" || e.key.toLowerCase() === "s") {
         e.preventDefault();
-        this.rerollCurrentMatchup();
+        this.skipCurrentPair();
       } else if (e.key === "Backspace" || (e.key.toLowerCase() === "z" && (e.ctrlKey || e.metaKey))) {
         e.preventDefault();
         this.undoStep();
@@ -404,15 +428,34 @@ class VendingMakerApp {
     if (save) this.saveState();
   }
 
-  rerollCurrentMatchup() {
+  skipCurrentPair() {
     if (this.state.mode !== "build") return;
     const matchup = this.db.matchups[this.state.currentStep];
     if (!matchup) return;
-    const prev = this.state.drawnPairs[matchup.id];
-    this.state.drawnPairs[matchup.id] = this.drawPairForMatchup(matchup, prev);
+
+    const prev = this.state.drawnPairs[matchup.id] || [matchup.drink_a_id, matchup.drink_b_id];
+    if (!this.skippedByMatchup[matchup.id]) {
+      this.skippedByMatchup[matchup.id] = new Set();
+    }
+    for (const id of prev) {
+      if (id) this.skippedByMatchup[matchup.id].add(id);
+    }
+
+    this.state.drawnPairs[matchup.id] = this.drawPairForMatchup(
+      matchup,
+      prev,
+      this.skippedByMatchup[matchup.id]
+    );
     vendingAudio.playButtonPress();
     this.saveState();
     this.renderAll();
+
+    const cardsEl = document.getElementById("choiceCards");
+    if (cardsEl) {
+      cardsEl.classList.remove("skip-flash");
+      void cardsEl.offsetWidth;
+      cardsEl.classList.add("skip-flash");
+    }
   }
 
   pickChoice(choice) {
@@ -497,6 +540,7 @@ class VendingMakerApp {
     this.state.currentStep = 0;
     this.state.picks = {};
     this.state.drawnPairs = {};
+    this.skippedByMatchup = {};
     this.state.slotsByTier = {
       top: Array(14).fill(null),
       middle: Array(14).fill(null),
