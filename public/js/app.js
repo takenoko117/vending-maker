@@ -98,9 +98,9 @@ class VendingMakerApp {
           ? `SQLite 実売DB (${totalCount}種)`
           : `実売データDB (${totalCount}種)`;
     }
-    const catBtn = document.getElementById("btnCatalog");
-    if (catBtn) {
-      catBtn.innerHTML = `📚<span class="btn-label"> ${totalCount}種図鑑</span>`;
+    const catBtnLabel = document.querySelector("#btnCatalog .btn-label");
+    if (catBtnLabel) {
+      catBtnLabel.textContent = `${totalCount}種図鑑`;
     }
 
     const footnote = document.getElementById("dataFootnote");
@@ -276,8 +276,8 @@ class VendingMakerApp {
       const next = !vendingAudio.enabled;
       vendingAudio.setEnabled(next);
       btnSound.innerHTML = next
-        ? `🔊<span class="btn-label"> 効果音</span>`
-        : `🔇<span class="btn-label"> ミュート</span>`;
+        ? `<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /></svg><span class="btn-label">効果音</span>`
+        : `<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><line x1="23" y1="9" x2="17" y2="15" /><line x1="17" y1="9" x2="23" y2="15" /></svg><span class="btn-label">ミュート</span>`;
     });
 
     document.getElementById("btnReset").addEventListener("click", () => this.resetAll());
@@ -423,6 +423,7 @@ class VendingMakerApp {
 
   setBodyTheme(theme, save = true) {
     this.state.bodyTheme = theme;
+    document.body.dataset.body = theme;
     this.machineView.setBodyTheme(theme);
     document.querySelectorAll(".swatch").forEach((s) => s.classList.toggle("active", s.dataset.body === theme));
     if (save) this.saveState();
@@ -487,7 +488,7 @@ class VendingMakerApp {
     if (this.state.currentStep >= this.db.matchups.length) {
       this.state.mode = "complete";
       vendingAudio.playCompleteFanfare();
-      this.showToast("🎉 14列×3段（全42本）のマイ自販機が完成しました！");
+      this.showToast("全42本（14列×3段）のオリジナル自販機が完成しました");
     }
 
     this.saveState();
@@ -530,7 +531,7 @@ class VendingMakerApp {
     this.state.currentStep = this.db.matchups.length;
     this.state.mode = "complete";
     vendingAudio.playCompleteFanfare();
-    this.showToast("⚡ 全200種データベースから42本をランダム完成させました！");
+    this.showToast("残りのスロットを自動で選定し、全42本が完成しました");
     this.saveState();
     this.renderAll();
   }
@@ -580,8 +581,8 @@ class VendingMakerApp {
     vendingAudio.playIcTouch();
     this.showToast(
       this.state.icReady
-        ? "📱 ICタッチ待機中！好きなドリンクのボタンを押してください"
-        : "IC待機を解除しました"
+        ? "ICカード待機中 — 購入したい商品のボタンを押してください"
+        : "ICカード待機を解除しました"
     );
     this.renderAll();
   }
@@ -720,7 +721,7 @@ class VendingMakerApp {
       }
     }
     vendingAudio.playButtonPress();
-    this.showToast(season === "summer" ? "❄ 真夏モード（下段コーヒーをCOLD化）" : "🔥 秋冬モード（下段HOT復活）");
+    this.showToast(season === "summer" ? "真夏モードに切替（全スロットCOLD設定）" : "秋冬モードに切替（下段HOT設定を復元）");
     this.saveState();
     this.renderAll();
   }
@@ -841,7 +842,7 @@ class VendingMakerApp {
     document.getElementById("vendModalName").textContent = drink.name;
     document.getElementById("vendModalNote").textContent = `${drink.market_rank_tag}｜${drink.sales_note}`;
     document.getElementById("vendModalPrice").textContent = `¥${drink.price_yen}`;
-    document.getElementById("btnCloseVendModal").textContent = fromCatalog ? "閉じる" : "ゴクゴク飲む！";
+    document.getElementById("btnCloseVendModal").textContent = fromCatalog ? "閉じる" : "受け取る";
     document.getElementById("vendModal").classList.remove("hidden");
   }
 
@@ -898,10 +899,10 @@ class VendingMakerApp {
       if (hintEl) {
         hintEl.textContent =
           this.state.activeTab === "buy"
-            ? "🪙 お金を入れるかICタッチして、自販機の光ったボタンから実際に購入できます！"
+            ? "現金またはICタッチで購入待機し、自販機の点灯ボタンを押すと商品を取り出せます"
             : this.state.activeTab === "edit"
-            ? "🛠 自販機スロットをクリックして、全200種カタログから入替・並べ替え・HOT/COLD切替ができます"
-            : "📊 全42枠のラインナップを日本の実売データ基準で分析中";
+            ? "自販機スロットをクリックして、全200種カタログからの入替・並べ替え・温度切替ができます"
+            : "全42枠の構成を日本の実売データ基準で分析しています";
       }
       this.renderCompleteView();
     }
@@ -910,7 +911,11 @@ class VendingMakerApp {
   renderBuildCard(matchup) {
     const totalSteps = this.db.matchups.length;
     const stepNum = this.state.currentStep + 1;
-    document.getElementById("stepBadge").textContent = `${stepNum} / ${totalSteps}`;
+    const tierEl = document.getElementById("buildTierBadge");
+    if (tierEl) {
+      tierEl.textContent = TIER_LABELS[matchup.tier] || "上段";
+    }
+    document.getElementById("stepBadge").textContent = `${String(stepNum).padStart(2, "0")} / ${totalSteps}`;
 
     const progFill = document.getElementById("buildProgFill");
     if (progFill) {
@@ -931,6 +936,19 @@ class VendingMakerApp {
     imgEl.src = drink.image_path;
     imgEl.alt = drink.name;
     document.getElementById(`name${suffix}`).textContent = drink.name;
+
+    const makerEl = document.getElementById(`maker${suffix}`);
+    if (makerEl) makerEl.textContent = drink.manufacturer;
+
+    const priceEl = document.getElementById(`price${suffix}`);
+    if (priceEl) priceEl.textContent = `¥${drink.price_yen}`;
+
+    const tempEl = document.getElementById(`temp${suffix}`);
+    if (tempEl) {
+      const isHot = drink.default_temp === "HOT";
+      tempEl.textContent = isHot ? "HOT" : "COLD";
+      tempEl.className = `card-temp-badge ${isHot ? "hot" : "cold"}`;
+    }
   }
 
   renderCompleteView() {
@@ -940,15 +958,17 @@ class VendingMakerApp {
     document.getElementById("archetypeTitle").textContent = analysis.archetype.title;
     document.getElementById("archetypeDesc").textContent = analysis.archetype.desc;
 
-    document.getElementById("walletBalance").textContent = this.state.icReady
+    const walletBalEl = document.getElementById("walletBalance");
+    walletBalEl.textContent = this.state.icReady
       ? "IC 待機中"
       : `¥${this.state.balance}`;
+    walletBalEl.classList.toggle("is-ic", this.state.icReady);
     document.getElementById("btnIcBuyMode").classList.toggle("active", this.state.icReady);
     document.getElementById("vendedCount").textContent = String(this.state.vendedHistory.length);
 
     const histEl = document.getElementById("vendedHistory");
     if (this.state.vendedHistory.length === 0) {
-      histEl.innerHTML = '<div class="empty-note">まだ購入していません。お金を入れてボタンを押してみよう！</div>';
+      histEl.innerHTML = '<div class="empty-note">まだ購入していません。お金を入れてボタンを押してみてください。</div>';
     } else {
       histEl.innerHTML = "";
       for (const d of this.state.vendedHistory.slice(0, 12)) {
@@ -973,12 +993,13 @@ class VendingMakerApp {
       item.className = "picked-item";
       item.innerHTML = `
         <img src="${d.image_path}" alt="" />
-        <span class="pi-name">[${TIER_LABELS[m.tier]}] ${d.short_name} ${m.lanes_in_final === 2 ? "×2" : "×1"}</span>
+        <span class="pi-tier">${TIER_LABELS[m.tier]}</span>
+        <span class="pi-name">${d.short_name} ${m.lanes_in_final === 2 ? "×2" : "×1"}</span>
       `;
       const swapBtn = document.createElement("button");
       swapBtn.type = "button";
       swapBtn.className = "pi-swap";
-      swapBtn.textContent = "📚 変更";
+      swapBtn.textContent = "変更";
       swapBtn.addEventListener("click", () => {
         this.openCatalogModal({
           mode: "replace",
@@ -1015,7 +1036,7 @@ class VendingMakerApp {
       row.className = "sbar-row";
       row.innerHTML = `
         <span class="sbar-name">${mk.name}</span>
-        <div class="sbar-track"><div class="sbar-fill" style="width:${mk.pct}%;background:#38bdf8"></div></div>
+        <div class="sbar-track"><div class="sbar-fill" style="width:${mk.pct}%;background:var(--brand)"></div></div>
         <span class="sbar-val">${mk.count}本</span>
       `;
       makerEl.appendChild(row);

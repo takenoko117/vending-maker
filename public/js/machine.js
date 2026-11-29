@@ -37,6 +37,7 @@ export class VendingMachineView {
 
   setBodyTheme(theme) {
     this.machineEl.className = `vending-machine body-${theme}`;
+    document.body.dataset.body = theme;
     if (this.lowerDeckImg) {
       const valid = ["white", "red", "blue", "silver", "dark", "wood"];
       const t = valid.includes(theme) ? theme : "white";
@@ -141,7 +142,7 @@ export class VendingMachineView {
         if (drink) {
           const isHot = slot.temp === "HOT";
           strip.className = `vm-temp-strip ${isHot ? "hot" : "cold"}`;
-          strip.textContent = isHot ? "あったか" : "つめた〜";
+          strip.textContent = isHot ? "あったか〜い" : "つめた〜い";
         } else {
           strip.className = "vm-temp-strip empty";
         }
@@ -235,12 +236,12 @@ export class VendingMachineView {
     ]);
 
     const enamelColors = {
-      white: ["#f2f3f4", "#dadbdd", "#0f3d7a"],
-      red: ["#c81b25", "#9d111a", "#b91c1c"],
-      blue: ["#186dd0", "#0d4c98", "#0c4a9e"],
-      silver: ["#bac4d0", "#98a3b1", "#1e293b"],
-      dark: ["#343d4b", "#1f2530", "#0f172a"],
-      wood: ["#6d4528", "#4c2d17", "#4a2810"],
+      white: ["#f2f3f4", "#dadbdd", "#d91a21"],
+      red: ["#c81b25", "#9d111a", "#c81b25"],
+      blue: ["#186dd0", "#0d4c98", "#006ec8"],
+      silver: ["#bac4d0", "#98a3b1", "#1f3b5c"],
+      dark: ["#343d4b", "#1f2530", "#181c24"],
+      wood: ["#6d4528", "#4c2d17", "#6d4528"],
     };
     const [topC, botC, accentC] = enamelColors[theme] || enamelColors.white;
 
@@ -397,22 +398,25 @@ export class VendingMachineView {
     const py = ly + lowerH * 0.074;
     const pw = mw * 0.346;
     const ph = lowerH * 0.40;
-    ctx.fillStyle = "rgba(248, 250, 252, 0.94)";
+    ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
     roundRect(ctx, px, py, pw, ph, 6);
     ctx.fill();
     ctx.fillStyle = accentC;
+    roundRect(ctx, px, py, 8, ph, 3);
+    ctx.fill();
+    ctx.fillStyle = accentC;
     ctx.textAlign = "left";
-    ctx.font = "800 14px 'Orbitron', sans-serif";
-    ctx.fillText("ORIGINAL SELECTION · 42 LANES", px + 18, py + 34);
-    ctx.fillStyle = "#0f172a";
+    ctx.font = "800 13px 'Plus Jakarta Sans', sans-serif";
+    ctx.fillText("OFFICIAL SELECTION · 42 LANES", px + 24, py + 34);
+    ctx.fillStyle = "#14171f";
     ctx.font = "900 32px 'Noto Sans JP', sans-serif";
-    ctx.fillText((state.machineName || "広告募集中").slice(0, 14), px + 18, py + ph * 0.56);
+    ctx.fillText((state.machineName || "広告募集中").slice(0, 14), px + 24, py + ph * 0.56);
     if (analysis) {
-      ctx.fillStyle = "#334155";
-      ctx.font = "700 14px 'Noto Sans JP', sans-serif";
+      ctx.fillStyle = "#586170";
+      ctx.font = "700 13.5px 'Noto Sans JP', sans-serif";
       ctx.fillText(
         `${analysis.archetype.title} ｜ 想定月商 ¥${analysis.estimatedMonthlyRevenue.toLocaleString()}`,
-        px + 18,
+        px + 24,
         py + ph - 22
       );
     }
@@ -424,7 +428,7 @@ export class VendingMachineView {
     const lsh = lowerH * 0.106;
     ctx.fillStyle = "#ff7b29";
     ctx.textAlign = "right";
-    ctx.font = "800 28px 'Orbitron', monospace";
+    ctx.font = "800 28px 'JetBrains Mono', monospace";
     ctx.fillText("0000", lx + lsw - 10, lsy + lsh * 0.65);
 
     // 5. Real Photorealistic Side Recycle Bin
@@ -438,10 +442,10 @@ export class VendingMachineView {
     }
 
     // Subtle footer caption
-    ctx.fillStyle = "rgba(255,255,255,0.88)";
+    ctx.fillStyle = "rgba(255,255,255,0.92)";
     ctx.textAlign = "center";
-    ctx.font = "700 20px 'Noto Sans JP', sans-serif";
-    ctx.fillText("MY JIHANKI STUDIO — 実売データ×実写DB 200種 リアル自販機メーカー", W / 2, H - 38);
+    ctx.font = "700 18px 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif";
+    ctx.fillText("MY JIHANKI STUDIO — オリジナル自販機メーカー", W / 2, H - 38);
 
     return canvas.toDataURL("image/png");
   }
