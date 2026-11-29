@@ -48,7 +48,7 @@ export class VendingMachineView {
   }
 
   setMachineName(name) {
-    this.nameplateText.textContent = name || "俺の最強自販機 2026";
+    this.nameplateText.textContent = name || "広告募集中";
   }
 
   markRecentlyPlaced(tier, indices) {
@@ -406,7 +406,7 @@ export class VendingMachineView {
     ctx.fillText("ORIGINAL SELECTION · 42 LANES", px + 18, py + 34);
     ctx.fillStyle = "#0f172a";
     ctx.font = "900 32px 'Noto Sans JP', sans-serif";
-    ctx.fillText((state.machineName || "俺の最強自販機 2026").slice(0, 14), px + 18, py + ph * 0.56);
+    ctx.fillText((state.machineName || "広告募集中").slice(0, 14), px + 18, py + ph * 0.56);
     if (analysis) {
       ctx.fillStyle = "#334155";
       ctx.font = "700 14px 'Noto Sans JP', sans-serif";

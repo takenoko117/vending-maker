@@ -33,7 +33,7 @@ class VendingMakerApp {
       },
       env: "day",
       bodyTheme: "white",
-      machineName: "俺の最強自販機 2026",
+      machineName: "広告募集中",
       balance: 0,
       icReady: false,
       dispensedDrink: null,
@@ -98,7 +98,9 @@ class VendingMakerApp {
           : `実売データDB (${totalCount}種)`;
     }
     const catBtn = document.getElementById("btnCatalog");
-    if (catBtn) catBtn.textContent = `📚 ${totalCount}種図鑑`;
+    if (catBtn) {
+      catBtn.innerHTML = `📚<span class="btn-label"> ${totalCount}種図鑑</span>`;
+    }
 
     const footnote = document.getElementById("dataFootnote");
     if (footnote && this.db.meta?.sources) {
@@ -169,7 +171,9 @@ class VendingMakerApp {
       const saved = JSON.parse(raw);
       if (saved.env) this.setEnvironment(saved.env, false);
       if (saved.bodyTheme) this.setBodyTheme(saved.bodyTheme, false);
-      if (saved.machineName) this.state.machineName = saved.machineName;
+      if (saved.machineName && saved.machineName !== "俺の最強自販機 2026") {
+        this.state.machineName = saved.machineName;
+      }
       if (saved.drawnPairs && typeof saved.drawnPairs === "object") {
         this.state.drawnPairs = saved.drawnPairs;
       }
@@ -247,7 +251,9 @@ class VendingMakerApp {
     btnSound.addEventListener("click", () => {
       const next = !vendingAudio.enabled;
       vendingAudio.setEnabled(next);
-      btnSound.textContent = next ? "🔊 効果音" : "🔇 ミュート";
+      btnSound.innerHTML = next
+        ? `🔊<span class="btn-label"> 効果音</span>`
+        : `🔇<span class="btn-label"> ミュート</span>`;
     });
 
     document.getElementById("btnReset").addEventListener("click", () => this.resetAll());
@@ -332,7 +338,7 @@ class VendingMakerApp {
 
     const nameInput = document.getElementById("inputMachineName");
     nameInput.addEventListener("input", () => {
-      this.state.machineName = nameInput.value.trim() || "俺の最強自販機 2026";
+      this.state.machineName = nameInput.value.trim() || "広告募集中";
       this.machineView.setMachineName(this.state.machineName);
       this.saveState();
     });
@@ -830,46 +836,42 @@ class VendingMakerApp {
       editMode: this.state.editMode,
     });
 
+    const workspace = document.getElementById("workspace");
+    if (workspace) {
+      workspace.classList.toggle("mode-build", isBuild);
+      workspace.classList.toggle("mode-complete", !isBuild);
+    }
+
     document.getElementById("buildView").classList.toggle("hidden", !isBuild);
     document.getElementById("completeView").classList.toggle("hidden", isBuild);
     document.getElementById("inputMachineName").value = this.state.machineName;
 
     const hintEl = document.getElementById("stageHintText");
     if (isBuild && matchup) {
-      const poolLen = (matchup.pool_ids || []).length || 2;
-      hintEl.textContent = `${TIER_LABELS[matchup.tier]} ${matchup.order_in_tier}/8：全${poolLen}種候補から2択を出題中（${
-        matchup.lanes_in_final === 2 ? "同じものが2本並びます" : "1レーンのアクセント枠"
-      }／Rキーで別候補）`;
+      if (hintEl) hintEl.textContent = "";
       this.renderBuildCard(matchup);
     } else {
-      hintEl.textContent =
-        this.state.activeTab === "buy"
-          ? "🪙 お金を入れるかICタッチして、自販機の光ったボタンから実際に購入できます！"
-          : this.state.activeTab === "edit"
-          ? "🛠 左の自販機スロットをクリックして、全200種カタログから入替・並べ替え・HOT/COLD切替ができます"
-          : "📊 全42枠のラインナップを日本の実売データ基準で分析中";
+      if (hintEl) {
+        hintEl.textContent =
+          this.state.activeTab === "buy"
+            ? "🪙 お金を入れるかICタッチして、自販機の光ったボタンから実際に購入できます！"
+            : this.state.activeTab === "edit"
+            ? "🛠 自販機スロットをクリックして、全200種カタログから入替・並べ替え・HOT/COLD切替ができます"
+            : "📊 全42枠のラインナップを日本の実売データ基準で分析中";
+      }
       this.renderCompleteView();
     }
   }
 
   renderBuildCard(matchup) {
+    const totalSteps = this.db.matchups.length;
     const stepNum = this.state.currentStep + 1;
-    document.getElementById("stepBadge").textContent = `STEP ${String(stepNum).padStart(2, "0")} / 24`;
-    document.getElementById("tierPill").textContent = `${TIER_LABELS[matchup.tier]} ${matchup.order_in_tier} / 8`;
+    document.getElementById("stepBadge").textContent = `${stepNum} / ${totalSteps}`;
 
-    const doneTop = Math.min(8, this.state.currentStep);
-    const doneMid = Math.max(0, Math.min(8, this.state.currentStep - 8));
-    const doneBot = Math.max(0, Math.min(8, this.state.currentStep - 16));
-    document.getElementById("progTop").style.width = `${(doneTop / 8) * 100}%`;
-    document.getElementById("progMid").style.width = `${(doneMid / 8) * 100}%`;
-    document.getElementById("progBot").style.width = `${(doneBot / 8) * 100}%`;
-
-    document.getElementById("laneBadge").textContent =
-      matchup.lanes_in_final === 2 ? "同じものを2本配置（2レーン）" : "アクセント枠（1レーン）";
-    const poolLen = (matchup.pool_ids || []).length || 2;
-    document.getElementById("poolCountBadge").textContent = `候補プール ${poolLen}種`;
-    document.getElementById("matchupTitle").textContent = matchup.title;
-    document.getElementById("matchupSubtitle").textContent = matchup.subtitle;
+    const progFill = document.getElementById("buildProgFill");
+    if (progFill) {
+      progFill.style.width = `${(this.state.currentStep / totalSteps) * 100}%`;
+    }
 
     const pair = this.state.drawnPairs[matchup.id] || [matchup.drink_a_id, matchup.drink_b_id];
     const drinkA = this.db.drinks[pair[0]];
@@ -881,19 +883,10 @@ class VendingMakerApp {
   }
 
   fillCard(suffix, drink) {
-    document.getElementById(`img${suffix}`).src = drink.image_path;
-    document.getElementById(`img${suffix}`).alt = drink.name;
-    document.getElementById(`new${suffix}`).classList.toggle("hidden", !drink.is_new);
-    const tempEl = document.getElementById(`temp${suffix}`);
-    const isHot = drink.default_temp === "HOT";
-    tempEl.className = `card-temp-badge ${isHot ? "hot" : "cold"}`;
-    tempEl.textContent = isHot ? "HOT" : "COLD";
-    document.getElementById(`maker${suffix}`).textContent = drink.manufacturer;
-    document.getElementById(`vol${suffix}`).textContent = drink.volume_label;
+    const imgEl = document.getElementById(`img${suffix}`);
+    imgEl.src = drink.image_path;
+    imgEl.alt = drink.name;
     document.getElementById(`name${suffix}`).textContent = drink.name;
-    document.getElementById(`price${suffix}`).textContent = `¥${drink.price_yen}`;
-    document.getElementById(`rank${suffix}`).textContent = drink.market_rank_tag;
-    document.getElementById(`note${suffix}`).textContent = drink.sales_note;
   }
 
   renderCompleteView() {

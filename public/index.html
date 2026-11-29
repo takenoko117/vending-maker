@@ -24,8 +24,8 @@
 
     <div class="topbar-controls">
       <div class="control-pill" title="街並みと照明を切り替え">
-        <button id="btnEnvDay" class="pill-btn active" type="button">☀ 昼の街角</button>
-        <button id="btnEnvNight" class="pill-btn" type="button">🌙 雨の夜</button>
+        <button id="btnEnvDay" class="pill-btn active" type="button" aria-label="昼の街角">☀<span class="btn-label"> 昼の街角</span></button>
+        <button id="btnEnvNight" class="pill-btn" type="button" aria-label="雨の夜">🌙<span class="btn-label"> 雨の夜</span></button>
       </div>
 
       <div class="control-pill body-picker" title="自販機ボディカラー">
@@ -37,9 +37,9 @@
         <button class="swatch" data-body="wood" title="観光地ウッド調" aria-label="ウッド調"></button>
       </div>
 
-      <button id="btnCatalog" class="icon-btn accent" type="button" title="全200種の飲料図鑑を見る">📚 200種図鑑</button>
-      <button id="btnSound" class="icon-btn" type="button" title="効果音 ON/OFF">🔊 効果音</button>
-      <button id="btnReset" class="icon-btn danger" type="button" title="最初から作り直す">↺ やり直す</button>
+      <button id="btnCatalog" class="icon-btn accent" type="button" title="全200種の飲料図鑑を見る" aria-label="200種図鑑">📚<span class="btn-label"> 200種図鑑</span></button>
+      <button id="btnSound" class="icon-btn" type="button" title="効果音 ON/OFF" aria-label="効果音">🔊<span class="btn-label"> 効果音</span></button>
+      <button id="btnReset" class="icon-btn danger" type="button" title="最初から作り直す" aria-label="やり直す">↺<span class="btn-label"> やり直す</span></button>
     </div>
   </header>
 
@@ -103,7 +103,7 @@
               <div class="hw-poster-insert" id="machineNameplate" title="クリックして自販機プレート名を変更">
                 <div class="poster-gloss"></div>
                 <div class="poster-top-line">ORIGINAL SELECTION · 42 LANES</div>
-                <div class="poster-main-title" id="machineNameText">俺の最強自販機 2026</div>
+                <div class="poster-main-title" id="machineNameText">広告募集中</div>
                 <div class="poster-bottom-strip">
                   <span>つめた〜い / あったか〜い</span>
                   <span>1000円札・IC対応</span>
@@ -144,6 +144,41 @@
               <div class="vm-foot"></div>
               <div class="vm-foot"></div>
             </div>
+
+            <!-- BUILD MODE OVERLAY: Simple 2-Choice Cards Overlaid on Vending Machine -->
+            <div id="buildView" class="build-overlay">
+              <div class="build-hud">
+                <div class="build-hud-progress">
+                  <span class="step-badge" id="stepBadge">1 / 24</span>
+                  <div class="build-progress-track">
+                    <div class="build-progress-fill" id="buildProgFill"></div>
+                  </div>
+                </div>
+                <div class="build-hud-actions">
+                  <button id="btnUndo" class="hud-btn" type="button" title="1つ戻る" aria-label="1つ戻る" disabled>↩</button>
+                  <button id="btnReroll" class="hud-btn" type="button" title="別の2択にする" aria-label="別の2択にする">🔀</button>
+                  <button id="btnAutoFill" class="hud-btn" type="button" title="ランダム完成" aria-label="ランダム完成">⚡</button>
+                </div>
+              </div>
+
+              <div class="choice-cards" id="choiceCards">
+                <button class="drink-card" id="cardA" type="button" data-choice="A">
+                  <div class="card-photo-stage">
+                    <img id="imgA" alt="" />
+                  </div>
+                  <h3 class="card-name" id="nameA"></h3>
+                  <span class="card-cta">採用</span>
+                </button>
+
+                <button class="drink-card" id="cardB" type="button" data-choice="B">
+                  <div class="card-photo-stage">
+                    <img id="imgB" alt="" />
+                  </div>
+                  <h3 class="card-name" id="nameB"></h3>
+                  <span class="card-cta">採用</span>
+                </button>
+              </div>
+            </div>
           </div>
 
           <!-- Real Studio Cutout Photograph of a Japanese Roadside Recycle Bin -->
@@ -160,102 +195,13 @@
 
       <!-- Stage Floating Status Strip -->
       <div class="stage-hint-bar" id="stageHintBar">
-        <span id="stageHintText">上段から順に2択カードで選んでいくと、リアル自販機に42本が配置されます</span>
+        <span id="stageHintText"></span>
         <div class="stage-quick-actions" id="stageQuickActions"></div>
       </div>
     </section>
 
-    <!-- Right Panel: Dynamic Builder Deck (Build Mode) OR Interactive Play & Analytics Console (Complete Mode) -->
+    <!-- Right Panel: Interactive Play & Analytics Console (Complete Mode) -->
     <aside class="side-panel" id="sidePanel">
-      <!-- BUILD MODE VIEW -->
-      <div id="buildView" class="panel-view">
-        <div class="progress-card">
-          <div class="progress-top">
-            <span class="step-badge" id="stepBadge">STEP 01 / 24</span>
-            <span class="tier-pill" id="tierPill">上段 1 / 8</span>
-          </div>
-          <div class="tier-progress-bars">
-            <div class="tbar-group">
-              <span class="tbar-label">上段</span>
-              <div class="tbar-track"><div class="tbar-fill" id="progTop"></div></div>
-            </div>
-            <div class="tbar-group">
-              <span class="tbar-label">中段</span>
-              <div class="tbar-track"><div class="tbar-fill" id="progMid"></div></div>
-            </div>
-            <div class="tbar-group">
-              <span class="tbar-label">下段</span>
-              <div class="tbar-track"><div class="tbar-fill" id="progBot"></div></div>
-            </div>
-          </div>
-        </div>
-
-        <div class="matchup-header">
-          <div class="matchup-meta-row">
-            <span class="lane-badge" id="laneBadge">同じものを2本配置（2レーン）</span>
-            <span class="pool-count-badge" id="poolCountBadge">候補プール 9種</span>
-            <span class="db-badge" id="dbBadge">SQLite 実売DB</span>
-          </div>
-          <h2 id="matchupTitle">天然水 500ml対決</h2>
-          <p id="matchupSubtitle">自販機の基礎を支えるミネラルウォーター枠</p>
-        </div>
-
-        <!-- Two-Choice Real Photo Cards -->
-        <div class="choice-cards" id="choiceCards">
-          <button class="drink-card" id="cardA" type="button" data-choice="A">
-            <div class="card-key-hint">A / ←</div>
-            <div class="card-photo-stage">
-              <img id="imgA" alt="" />
-              <span class="card-new-badge hidden" id="newA">NEW</span>
-              <span class="card-temp-badge" id="tempA">COLD</span>
-            </div>
-            <div class="card-info">
-              <div class="card-maker-row">
-                <span class="card-maker" id="makerA"></span>
-                <span class="card-vol" id="volA"></span>
-              </div>
-              <h3 class="card-name" id="nameA"></h3>
-              <div class="card-price-row">
-                <span class="card-price" id="priceA"></span>
-                <span class="card-rank-tag" id="rankA"></span>
-              </div>
-              <p class="card-sales-note" id="noteA"></p>
-            </div>
-            <div class="card-cta">こちらを採用する</div>
-          </button>
-
-          <div class="vs-divider" aria-hidden="true">VS</div>
-
-          <button class="drink-card" id="cardB" type="button" data-choice="B">
-            <div class="card-key-hint">B / →</div>
-            <div class="card-photo-stage">
-              <img id="imgB" alt="" />
-              <span class="card-new-badge hidden" id="newB">NEW</span>
-              <span class="card-temp-badge" id="tempB">COLD</span>
-            </div>
-            <div class="card-info">
-              <div class="card-maker-row">
-                <span class="card-maker" id="makerB"></span>
-                <span class="card-vol" id="volB"></span>
-              </div>
-              <h3 class="card-name" id="nameB"></h3>
-              <div class="card-price-row">
-                <span class="card-price" id="priceB"></span>
-                <span class="card-rank-tag" id="rankB"></span>
-              </div>
-              <p class="card-sales-note" id="noteB"></p>
-            </div>
-            <div class="card-cta">こちらを採用する</div>
-          </button>
-        </div>
-
-        <div class="builder-footer-actions">
-          <button id="btnUndo" class="btn-secondary" type="button" disabled>← 戻る</button>
-          <button id="btnReroll" class="btn-secondary" type="button" title="同じカテゴリプールから別の2択を引き直す">🔀 別の2択 (R)</button>
-          <button id="btnAutoFill" class="btn-ghost" type="button" title="残りの枠を200種DBからランダム完成させる">⚡ ランダム完成</button>
-        </div>
-      </div>
-
       <!-- COMPLETE MODE VIEW -->
       <div id="completeView" class="panel-view hidden">
         <div class="complete-banner">
@@ -308,7 +254,7 @@
         <div class="tab-pane" id="pane-edit">
           <div class="edit-block">
             <label for="inputMachineName">自販機のプレート名</label>
-            <input id="inputMachineName" type="text" maxlength="24" value="俺の最強自販機 2026" />
+            <input id="inputMachineName" type="text" maxlength="24" value="広告募集中" />
           </div>
 
           <div class="edit-block">
