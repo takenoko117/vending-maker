@@ -1,0 +1,13 @@
+{
+  "name": "vending-maker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "リアルな日本の自動販売機を2択カードで作れるブラウザアプリ（14列×3段・実写飲料データベース使用）",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs",
+    "build-db": "python scripts/build_db.py",
+    "fetch-images": "python scripts/fetch_images.py"
+  }
+}

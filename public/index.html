@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MY JIHANKI STUDIO｜リアル自販機メーカー</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Orbitron:wght@600;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="env-day">
+  <!-- Top Studio Header -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand-badge">
+        <span class="brand-dot"></span>
+        <div>
+          <h1>MY JIHANKI STUDIO</h1>
+          <p class="brand-sub">実売データ×実写DB 14列×3段 リアル自販機メーカー</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="control-pill" title="街並みと照明を切り替え">
+        <button id="btnEnvDay" class="pill-btn active" type="button">☀ 昼の街角</button>
+        <button id="btnEnvNight" class="pill-btn" type="button">🌙 雨の夜</button>
+      </div>
+
+      <div class="control-pill body-picker" title="自販機ボディカラー">
+        <button class="swatch active" data-body="white" title="定番ホワイト" aria-label="定番ホワイト"></button>
+        <button class="swatch" data-body="red" title="コカ・コーラ風レッド" aria-label="レッド"></button>
+        <button class="swatch" data-body="blue" title="サントリー風ブルー" aria-label="ブルー"></button>
+        <button class="swatch" data-body="silver" title="プレミアムシルバー" aria-label="シルバー"></button>
+        <button class="swatch" data-body="dark" title="都市型マットブラック" aria-label="マットブラック"></button>
+        <button class="swatch" data-body="wood" title="観光地ウッド調" aria-label="ウッド調"></button>
+      </div>
+
+      <button id="btnCatalog" class="icon-btn accent" type="button" title="全200種の飲料図鑑を見る">📚 200種図鑑</button>
+      <button id="btnSound" class="icon-btn" type="button" title="効果音 ON/OFF">🔊 効果音</button>
+      <button id="btnReset" class="icon-btn danger" type="button" title="最初から作り直す">↺ やり直す</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main id="workspace" class="workspace mode-build">
+    <!-- Left / Center: Photorealistic Vending Machine on Real Japanese Street -->
+    <section class="stage-panel" id="stagePanel">
+      <div class="street-backdrop" id="streetBackdrop">
+        <div class="street-ambient-glow"></div>
+        <div class="street-floor-reflection"></div>
+
+        <!-- Realistic Vending Machine + Real Side Recycle Bin Assembly -->
+        <div class="machine-assembly" id="machineAssembly">
+          <div class="vending-machine body-white" id="vendingMachine">
+            <!-- Realistic Steel Cabinet Side Depth & Top Rain Lip -->
+            <div class="vm-side-depth"></div>
+            <div class="vm-top-cap"></div>
+
+            <!-- Upper Illuminated Display Showcase (Real Ribbed Interior + Glass Door) -->
+            <div class="vm-upper-housing">
+              <div class="vm-showcase-frame">
+                <div class="vm-showcase-bezel">
+                  <div class="vm-glass-reflection"></div>
+
+                  <!-- 3 Real Tiers (14 columns each = 42 slots) -->
+                  <div class="vm-tier vm-tier-top" data-tier="top">
+                    <div class="vm-fluorescent-tube"></div>
+                    <div class="vm-shelf-grid" id="grid-top"></div>
+                    <div class="vm-shelf-ledge"></div>
+                    <div class="vm-rail-row" id="rail-top"></div>
+                  </div>
+
+                  <div class="vm-tier vm-tier-middle" data-tier="middle">
+                    <div class="vm-fluorescent-tube"></div>
+                    <div class="vm-shelf-grid" id="grid-middle"></div>
+                    <div class="vm-shelf-ledge"></div>
+                    <div class="vm-rail-row" id="rail-middle"></div>
+                  </div>
+
+                  <div class="vm-tier vm-tier-bottom" data-tier="bottom">
+                    <div class="vm-fluorescent-tube"></div>
+                    <div class="vm-shelf-grid" id="grid-bottom"></div>
+                    <div class="vm-shelf-ledge"></div>
+                    <div class="vm-rail-row" id="rail-bottom"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Lower Half: 100% Photorealistic Japanese Vending Machine Hardware Plate + Pixel-Aligned Interactive Controls -->
+            <div class="vm-lower-photo-deck" id="lowerPhotoDeck">
+              <img
+                id="lowerDeckImg"
+                class="vm-lower-plate-img"
+                src="images/hardware/vm_lower_white.jpg"
+                alt="自動販売機操作パネル"
+                draggable="false"
+              />
+
+              <!-- Printed Backlit Poster Insert inside the Real Aluminum Frame (Upper Left) -->
+              <div class="hw-poster-insert" id="machineNameplate" title="クリックして自販機プレート名を変更">
+                <div class="poster-gloss"></div>
+                <div class="poster-top-line">ORIGINAL SELECTION · 42 LANES</div>
+                <div class="poster-main-title" id="machineNameText">俺の最強自販機 2026</div>
+                <div class="poster-bottom-strip">
+                  <span>つめた〜い / あったか〜い</span>
+                  <span>1000円札・IC対応</span>
+                </div>
+              </div>
+
+              <!-- Real Smoked-Acrylic Pickup Chute Interactive Layer (Lower Left) -->
+              <div class="hw-chute-layer" id="chuteRecess">
+                <div class="vm-chute-dispensed" id="chuteDispensed"></div>
+                <button class="hw-chute-hit" id="chuteFlap" type="button" aria-label="とりだし口">
+                  <span class="hw-chute-prompt">押して取り出す</span>
+                </button>
+              </div>
+
+              <!-- Real Payment Console Pixel-Aligned Overlays (Upper Right) -->
+              <button class="hw-hit hw-ic-pad" id="btnIcReader" type="button" title="電子マネー（ICカード）タッチ購入">
+                <span class="hw-ic-halo"></span>
+              </button>
+
+              <button class="hw-hit hw-bill-slot" id="btnBillSlot" type="button" title="1000円札を投入（クリックで＋¥1,000）"></button>
+
+              <!-- Live 7-Segment LED Digits inside the Real Dark Glass Screen -->
+              <div class="hw-led-screen">
+                <div class="hw-led-digits" id="ledBalance">0000</div>
+                <div class="hw-led-lamps">
+                  <span class="hw-lamp" id="lampSelling">販売中</span>
+                  <span class="hw-lamp" id="lampChange">つり銭切</span>
+                </div>
+              </div>
+
+              <button class="hw-hit hw-coin-slot" id="btnCoinSlot" type="button" title="100円硬貨を投入（クリックで＋¥100）"></button>
+              <button class="hw-hit hw-return-knob" id="btnReturnLever" type="button" title="返却レバー（おつりを取り出す）"></button>
+              <button class="hw-hit hw-coin-pocket" id="coinReturnBox" type="button" title="おつり返却口"></button>
+            </div>
+
+            <!-- Machine Leveling Feet & Cast Ground Shadow -->
+            <div class="vm-feet">
+              <div class="vm-foot"></div>
+              <div class="vm-foot"></div>
+            </div>
+          </div>
+
+          <!-- Real Studio Cutout Photograph of a Japanese Roadside Recycle Bin -->
+          <div class="recycle-bin-wrap" aria-hidden="true">
+            <img
+              src="images/hardware/recycle_bin.png"
+              alt="あきかん・ペットボトル回収箱"
+              class="recycle-bin-photo"
+              draggable="false"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Stage Floating Status Strip -->
+      <div class="stage-hint-bar" id="stageHintBar">
+        <span id="stageHintText">上段から順に2択カードで選んでいくと、リアル自販機に42本が配置されます</span>
+        <div class="stage-quick-actions" id="stageQuickActions"></div>
+      </div>
+    </section>
+
+    <!-- Right Panel: Dynamic Builder Deck (Build Mode) OR Interactive Play & Analytics Console (Complete Mode) -->
+    <aside class="side-panel" id="sidePanel">
+      <!-- BUILD MODE VIEW -->
+      <div id="buildView" class="panel-view">
+        <div class="progress-card">
+          <div class="progress-top">
+            <span class="step-badge" id="stepBadge">STEP 01 / 24</span>
+            <span class="tier-pill" id="tierPill">上段 1 / 8</span>
+          </div>
+          <div class="tier-progress-bars">
+            <div class="tbar-group">
+              <span class="tbar-label">上段</span>
+              <div class="tbar-track"><div class="tbar-fill" id="progTop"></div></div>
+            </div>
+            <div class="tbar-group">
+              <span class="tbar-label">中段</span>
+              <div class="tbar-track"><div class="tbar-fill" id="progMid"></div></div>
+            </div>
+            <div class="tbar-group">
+              <span class="tbar-label">下段</span>
+              <div class="tbar-track"><div class="tbar-fill" id="progBot"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="matchup-header">
+          <div class="matchup-meta-row">
+            <span class="lane-badge" id="laneBadge">同じものを2本配置（2レーン）</span>
+            <span class="pool-count-badge" id="poolCountBadge">候補プール 9種</span>
+            <span class="db-badge" id="dbBadge">SQLite 実売DB</span>
+          </div>
+          <h2 id="matchupTitle">天然水 500ml対決</h2>
+          <p id="matchupSubtitle">自販機の基礎を支えるミネラルウォーター枠</p>
+        </div>
+
+        <!-- Two-Choice Real Photo Cards -->
+        <div class="choice-cards" id="choiceCards">
+          <button class="drink-card" id="cardA" type="button" data-choice="A">
+            <div class="card-key-hint">A / ←</div>
+            <div class="card-photo-stage">
+              <img id="imgA" alt="" />
+              <span class="card-new-badge hidden" id="newA">NEW</span>
+              <span class="card-temp-badge" id="tempA">COLD</span>
+            </div>
+            <div class="card-info">
+              <div class="card-maker-row">
+                <span class="card-maker" id="makerA"></span>
+                <span class="card-vol" id="volA"></span>
+              </div>
+              <h3 class="card-name" id="nameA"></h3>
+              <div class="card-price-row">
+                <span class="card-price" id="priceA"></span>
+                <span class="card-rank-tag" id="rankA"></span>
+              </div>
+              <p class="card-sales-note" id="noteA"></p>
+            </div>
+            <div class="card-cta">こちらを採用する</div>
+          </button>
+
+          <div class="vs-divider" aria-hidden="true">VS</div>
+
+          <button class="drink-card" id="cardB" type="button" data-choice="B">
+            <div class="card-key-hint">B / →</div>
+            <div class="card-photo-stage">
+              <img id="imgB" alt="" />
+              <span class="card-new-badge hidden" id="newB">NEW</span>
+              <span class="card-temp-badge" id="tempB">COLD</span>
+            </div>
+            <div class="card-info">
+              <div class="card-maker-row">
+                <span class="card-maker" id="makerB"></span>
+                <span class="card-vol" id="volB"></span>
+              </div>
+              <h3 class="card-name" id="nameB"></h3>
+              <div class="card-price-row">
+                <span class="card-price" id="priceB"></span>
+                <span class="card-rank-tag" id="rankB"></span>
+              </div>
+              <p class="card-sales-note" id="noteB"></p>
+            </div>
+            <div class="card-cta">こちらを採用する</div>
+          </button>
+        </div>
+
+        <div class="builder-footer-actions">
+          <button id="btnUndo" class="btn-secondary" type="button" disabled>← 戻る</button>
+          <button id="btnReroll" class="btn-secondary" type="button" title="同じカテゴリプールから別の2択を引き直す">🔀 別の2択 (R)</button>
+          <button id="btnAutoFill" class="btn-ghost" type="button" title="残りの枠を200種DBからランダム完成させる">⚡ ランダム完成</button>
+        </div>
+      </div>
+
+      <!-- COMPLETE MODE VIEW -->
+      <div id="completeView" class="panel-view hidden">
+        <div class="complete-banner">
+          <div class="complete-kicker">COMPLETED 14×3 (42 SLOTS)</div>
+          <h2 id="archetypeTitle">都市型ゴールデン王道マシン</h2>
+          <p id="archetypeDesc"></p>
+        </div>
+
+        <!-- Tabs: Test Buy / Edit & Customize / Real Data Analytics -->
+        <div class="side-tabs">
+          <button class="side-tab active" data-tab="buy" type="button">🪙 買ってみる</button>
+          <button class="side-tab" data-tab="edit" type="button">🛠 配置・温度調整</button>
+          <button class="side-tab" data-tab="stats" type="button">📊 実売データ分析</button>
+        </div>
+
+        <!-- TAB 1: Interactive Test Buy -->
+        <div class="tab-pane active" id="pane-buy">
+          <div class="buy-wallet-card">
+            <div class="wallet-header">
+              <span>投入金額</span>
+              <strong id="walletBalance">¥0</strong>
+            </div>
+            <p class="wallet-desc">お金を入れるかICタッチして、左の自販機の光ったボタンを押すと実際に商品が出てきます！</p>
+            <div class="money-buttons">
+              <button class="money-btn" data-add="100" type="button">＋ ¥100</button>
+              <button class="money-btn" data-add="500" type="button">＋ ¥500</button>
+              <button class="money-btn" data-add="1000" type="button">＋ ¥1,000</button>
+              <button class="money-btn ic" id="btnIcBuyMode" type="button">📱 ICタッチ</button>
+            </div>
+            <div class="wallet-sub-actions">
+              <button class="btn-secondary small" id="btnReturnMoney" type="button">おつりを取り出す</button>
+              <span class="vended-counter">購入数: <strong id="vendedCount">0</strong> 本</span>
+            </div>
+          </div>
+
+          <div class="buy-history-card">
+            <h3>とりだしたドリンク履歴</h3>
+            <div id="vendedHistory" class="vended-history-list">
+              <div class="empty-note">まだ購入していません。お金を入れてボタンを押してみよう！</div>
+            </div>
+          </div>
+
+          <div class="export-actions">
+            <button id="btnExportPng" class="btn-primary" type="button">📸 自販機ポスターをPNG保存</button>
+            <button id="btnShareReset" class="btn-secondary" type="button">🔄 新しく作り直す</button>
+          </div>
+        </div>
+
+        <!-- TAB 2: Edit, Swap, HOT/COLD, Nameplate -->
+        <div class="tab-pane" id="pane-edit">
+          <div class="edit-block">
+            <label for="inputMachineName">自販機のプレート名</label>
+            <input id="inputMachineName" type="text" maxlength="24" value="俺の最強自販機 2026" />
+          </div>
+
+          <div class="edit-block">
+            <label>季節・温度プリセット</label>
+            <div class="season-btns">
+              <button id="btnSeasonWinter" class="btn-secondary small" type="button">🔥 秋冬（下段HOTあり）</button>
+              <button id="btnSeasonSummer" class="btn-secondary small" type="button">❄ 真夏（オールCOLD）</button>
+            </div>
+          </div>
+
+          <div class="edit-block">
+            <label>棚のスロット操作モード</label>
+            <div class="edit-mode-btns">
+              <button class="edit-mode-btn active" data-editmode="rival" type="button">📚 クリックで200種カタログから入替</button>
+              <button class="edit-mode-btn" data-editmode="swap" type="button">⇄ 2枠を選んで位置を入替</button>
+              <button class="edit-mode-btn" data-editmode="temp" type="button">🌡 クリックでHOT/COLD切替</button>
+            </div>
+            <p class="edit-mode-hint" id="editModeHint">左の自販機で任意のドリンクをクリックすると、同カテゴリ候補や全200種カタログから自由に差し替えられます。</p>
+          </div>
+
+          <div class="edit-block">
+            <label>選んだ24枠の採用一覧</label>
+            <div id="pickedSummaryList" class="picked-summary-list"></div>
+          </div>
+        </div>
+
+        <!-- TAB 3: Real Market Data Analytics -->
+        <div class="tab-pane" id="pane-stats">
+          <div class="kpi-grid">
+            <div class="kpi-box">
+              <span class="kpi-label">想定月間売上</span>
+              <strong class="kpi-val" id="statRevenue">¥0</strong>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-label">平均売価</span>
+              <strong class="kpi-val" id="statAvgPrice">¥0</strong>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-label">無糖比率</span>
+              <strong class="kpi-val" id="statSugarFree">0%</strong>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-label">HOT / COLD</span>
+              <strong class="kpi-val" id="statTempRatio">0 / 42</strong>
+            </div>
+          </div>
+
+          <div class="stat-section">
+            <h3>カテゴリー構成（全42枠）</h3>
+            <div id="statCategoryBars" class="stat-bars"></div>
+          </div>
+
+          <div class="stat-section">
+            <h3>メーカー別シェア</h3>
+            <div id="statMakerBars" class="stat-bars"></div>
+          </div>
+
+          <p class="data-footnote" id="dataFootnote"></p>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Dispensed Drink Pop-up Modal -->
+  <div id="vendModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" id="vendModalBackdrop"></div>
+    <div class="modal-card">
+      <div class="modal-temp-ribbon" id="vendModalTemp">つめた〜い COLD</div>
+      <div class="modal-drink-stage">
+        <img id="vendModalImg" alt="" />
+      </div>
+      <div class="modal-drink-meta">
+        <span id="vendModalMaker"></span> · <span id="vendModalVol"></span>
+      </div>
+      <h3 id="vendModalName"></h3>
+      <p class="modal-drink-note" id="vendModalNote"></p>
+      <div class="modal-footer">
+        <span class="modal-price" id="vendModalPrice"></span>
+        <button id="btnCloseVendModal" class="btn-primary" type="button">ゴクゴク飲む！</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 200-Drink Visual Catalog / Slot Replacement Modal -->
+  <div id="catalogModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" id="catalogModalBackdrop"></div>
+    <div class="catalog-modal-card">
+      <div class="catalog-header">
+        <div>
+          <h3 id="catalogModalTitle">全200種 リアル飲料図鑑</h3>
+          <p id="catalogModalSubtitle">実売データ＆実写ボトルDB（定番・フレーバー違い・最新トレンド200商品）</p>
+        </div>
+        <button id="btnCloseCatalog" class="icon-btn" type="button">✕ 閉じる</button>
+      </div>
+
+      <div class="catalog-controls">
+        <input id="catalogSearch" type="search" placeholder="商品名・ブランド・メーカー・カテゴリで検索（例：モンスター、抹茶、特茶、無糖）" />
+        <div class="catalog-filters" id="catalogFilters">
+          <button class="cat-pill active" data-filter="all" type="button">すべて</button>
+          <button class="cat-pill" data-filter="pool" id="catFilterPool" type="button">この枠のおすすめ</button>
+          <button class="cat-pill" data-filter="new" type="button">✨ 新商品・注目</button>
+          <button class="cat-pill" data-filter="top" type="button">上段 500ml</button>
+          <button class="cat-pill" data-filter="middle" type="button">中段 ゴールデン</button>
+          <button class="cat-pill" data-filter="bottom" type="button">下段 缶・HOT</button>
+        </div>
+      </div>
+
+      <div class="catalog-count-bar" id="catalogCountBar">200商品を表示中</div>
+      <div class="catalog-grid" id="catalogGrid"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

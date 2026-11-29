@@ -1,0 +1,990 @@
+import { vendingAudio } from "./audio.js";
+import { analyzeMachine } from "./analytics.js";
+import { VendingMachineView } from "./machine.js";
+
+const STORAGE_KEY = "my_jihanki_studio_v2_200";
+
+function getColumnsForOrder(orderInTier) {
+  if (orderInTier <= 6) {
+    const start = (orderInTier - 1) * 2;
+    return [start, start + 1];
+  }
+  return [12 + (orderInTier - 7)];
+}
+
+const TIER_LABELS = {
+  top: "上段",
+  middle: "中段",
+  bottom: "下段",
+};
+
+class VendingMakerApp {
+  constructor() {
+    this.db = null;
+    this.state = {
+      mode: "build", // "build" | "complete"
+      currentStep: 0, // 0..23
+      drawnPairs: {}, // matchupId -> [drinkIdA, drinkIdB]
+      picks: {}, // matchupId -> chosen drinkId
+      slotsByTier: {
+        top: Array(14).fill(null),
+        middle: Array(14).fill(null),
+        bottom: Array(14).fill(null),
+      },
+      env: "day",
+      bodyTheme: "white",
+      machineName: "俺の最強自販機 2026",
+      balance: 0,
+      icReady: false,
+      dispensedDrink: null,
+      vendedHistory: [],
+      activeTab: "buy",
+      editMode: "rival", // "rival" (200-drink picker) | "swap" | "temp"
+      swapSelection: null,
+    };
+
+    this.catalogCtx = {
+      open: false,
+      mode: "browse", // "browse" | "replace"
+      targetMatchupId: null,
+      targetTier: null,
+      targetIndex: null,
+      filter: "all",
+      query: "",
+    };
+
+    this.machineView = new VendingMachineView({
+      onSlotClick: (tier, idx) => this.handleSlotClick(tier, idx),
+      onButtonPress: (tier, idx) => this.handlePushButton(tier, idx),
+    });
+
+    this.toastTimer = null;
+  }
+
+  async init() {
+    this.bindUI();
+    await this.loadDatabase();
+    this.restoreSavedState();
+    this.ensureDrawnPairs();
+    this.renderAll();
+  }
+
+  async loadDatabase() {
+    const isLocalHost =
+      window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1";
+
+    if (isLocalHost) {
+      try {
+        const res = await fetch("/api/drinks-db");
+        if (res.ok) {
+          this.db = await res.json();
+        }
+      } catch {}
+    }
+
+    if (!this.db) {
+      const res = await fetch("data/drinks_db.json");
+      this.db = await res.json();
+      this.db.source = "json";
+    }
+
+    const totalCount = Object.keys(this.db.drinks || {}).length;
+    const dbBadge = document.getElementById("dbBadge");
+    if (dbBadge) {
+      dbBadge.textContent =
+        this.db.source === "sqlite"
+          ? `SQLite 実売DB (${totalCount}種)`
+          : `実売データDB (${totalCount}種)`;
+    }
+    const catBtn = document.getElementById("btnCatalog");
+    if (catBtn) catBtn.textContent = `📚 ${totalCount}種図鑑`;
+
+    const footnote = document.getElementById("dataFootnote");
+    if (footnote && this.db.meta?.sources) {
+      footnote.textContent = `出典・参考データ：${this.db.meta.sources}（${this.db.meta.data_year}）`;
+    }
+  }
+
+  /**
+   * Draw a crisp 2-drink rival pair from a pool of 8-9 drinks.
+   * Prefers two different brands/manufacturers or distinct flavors, and avoids
+   * repeating the immediately previous pair when rerolling.
+   */
+  drawPairForMatchup(matchup, avoidPair = null) {
+    const pool = (matchup.pool_ids || [matchup.drink_a_id, matchup.drink_b_id]).filter(
+      (id) => this.db.drinks[id]
+    );
+    if (pool.length <= 2) return [pool[0], pool[1] || pool[0]];
+
+    const shuffled = [...pool].sort(() => Math.random() - 0.5);
+
+    // Pick first drink (avoiding exact repeat of previous pair if possible)
+    let first = shuffled[0];
+    if (avoidPair && shuffled.length >= 4) {
+      const fresh = shuffled.filter((id) => !avoidPair.includes(id));
+      if (fresh.length >= 2) {
+        first = fresh[0];
+      }
+    }
+
+    const d1 = this.db.drinks[first];
+    // Prefer a rival from a different manufacturer or brand for a spicier matchup!
+    const rest = shuffled.filter((id) => id !== first);
+    const diffMaker = rest.filter(
+      (id) =>
+        this.db.drinks[id].manufacturer !== d1.manufacturer &&
+        (!avoidPair || !avoidPair.includes(id))
+    );
+    const diffBrand = rest.filter(
+      (id) =>
+        this.db.drinks[id].brand !== d1.brand &&
+        (!avoidPair || !avoidPair.includes(id))
+    );
+    const freshRest = rest.filter((id) => !avoidPair || !avoidPair.includes(id));
+
+    const second =
+      diffMaker[0] || diffBrand[0] || freshRest[0] || rest[0];
+    return [first, second];
+  }
+
+  ensureDrawnPairs() {
+    for (const m of this.db.matchups) {
+      const existing = this.state.drawnPairs[m.id];
+      if (
+        !existing ||
+        existing.length !== 2 ||
+        !this.db.drinks[existing[0]] ||
+        !this.db.drinks[existing[1]]
+      ) {
+        this.state.drawnPairs[m.id] = this.drawPairForMatchup(m);
+      }
+    }
+  }
+
+  restoreSavedState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (saved.env) this.setEnvironment(saved.env, false);
+      if (saved.bodyTheme) this.setBodyTheme(saved.bodyTheme, false);
+      if (saved.machineName) this.state.machineName = saved.machineName;
+      if (saved.drawnPairs && typeof saved.drawnPairs === "object") {
+        this.state.drawnPairs = saved.drawnPairs;
+      }
+      if (saved.picks && typeof saved.picks === "object") {
+        this.state.picks = saved.picks;
+      }
+      if (saved.slotsByTier && saved.mode === "complete") {
+        this.state.slotsByTier = saved.slotsByTier;
+        this.state.mode = "complete";
+        this.state.currentStep = this.db.matchups.length;
+      } else {
+        this.rebuildSlotsFromPicks();
+      }
+    } catch {}
+  }
+
+  saveState() {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          mode: this.state.mode,
+          drawnPairs: this.state.drawnPairs,
+          picks: this.state.picks,
+          slotsByTier: this.state.slotsByTier,
+          env: this.state.env,
+          bodyTheme: this.state.bodyTheme,
+          machineName: this.state.machineName,
+        })
+      );
+    } catch {}
+  }
+
+  rebuildSlotsFromPicks() {
+    const slotsByTier = {
+      top: Array(14).fill(null),
+      middle: Array(14).fill(null),
+      bottom: Array(14).fill(null),
+    };
+    let nextStep = 0;
+    for (let idx = 0; idx < this.db.matchups.length; idx++) {
+      const m = this.db.matchups[idx];
+      const drinkId = this.state.picks[m.id];
+      if (!drinkId || !this.db.drinks[drinkId]) break;
+      const drink = this.db.drinks[drinkId];
+      const cols = getColumnsForOrder(m.order_in_tier);
+      for (const c of cols) {
+        slotsByTier[m.tier][c] = {
+          tier: m.tier,
+          matchupId: m.id,
+          drinkId,
+          temp: drink.default_temp,
+        };
+      }
+      nextStep = idx + 1;
+    }
+    this.state.slotsByTier = slotsByTier;
+    this.state.currentStep = nextStep;
+    this.state.mode = nextStep >= this.db.matchups.length ? "complete" : "build";
+  }
+
+  bindUI() {
+    document.getElementById("btnEnvDay").addEventListener("click", () => this.setEnvironment("day", true));
+    document.getElementById("btnEnvNight").addEventListener("click", () => this.setEnvironment("night", true));
+
+    document.querySelectorAll(".swatch").forEach((el) => {
+      el.addEventListener("click", () => this.setBodyTheme(el.dataset.body, true));
+    });
+
+    document.getElementById("btnCatalog").addEventListener("click", () => {
+      this.openCatalogModal({ mode: "browse" });
+    });
+
+    const btnSound = document.getElementById("btnSound");
+    btnSound.addEventListener("click", () => {
+      const next = !vendingAudio.enabled;
+      vendingAudio.setEnabled(next);
+      btnSound.textContent = next ? "🔊 効果音" : "🔇 ミュート";
+    });
+
+    document.getElementById("btnReset").addEventListener("click", () => this.resetAll());
+    document.getElementById("btnShareReset").addEventListener("click", () => this.resetAll());
+
+    document.getElementById("cardA").addEventListener("click", () => this.pickChoice("A"));
+    document.getElementById("cardB").addEventListener("click", () => this.pickChoice("B"));
+
+    document.getElementById("btnUndo").addEventListener("click", () => this.undoStep());
+    document.getElementById("btnReroll").addEventListener("click", () => this.rerollCurrentMatchup());
+    document.getElementById("btnAutoFill").addEventListener("click", () => this.autoFillRemaining());
+
+    window.addEventListener("keydown", (e) => {
+      if (this.catalogCtx.open) {
+        if (e.key === "Escape") this.closeCatalogModal();
+        return;
+      }
+      if (this.state.mode !== "build") return;
+      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+      if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") {
+        e.preventDefault();
+        this.pickChoice("A");
+      } else if (e.key === "ArrowRight" || e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        this.pickChoice("B");
+      } else if (e.key.toLowerCase() === "r") {
+        e.preventDefault();
+        this.rerollCurrentMatchup();
+      } else if (e.key === "Backspace" || (e.key.toLowerCase() === "z" && (e.ctrlKey || e.metaKey))) {
+        e.preventDefault();
+        this.undoStep();
+      }
+    });
+
+    document.querySelectorAll(".side-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this.state.activeTab = btn.dataset.tab;
+        this.state.swapSelection = null;
+        document.querySelectorAll(".side-tab").forEach((b) => b.classList.toggle("active", b === btn));
+        document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === `pane-${btn.dataset.tab}`));
+        this.renderAll();
+      });
+    });
+
+    document.querySelectorAll(".money-btn[data-add]").forEach((btn) => {
+      btn.addEventListener("click", () => this.insertMoney(Number(btn.dataset.add)));
+    });
+    document.getElementById("btnCoinSlot").addEventListener("click", () => this.insertMoney(100));
+    document.getElementById("btnBillSlot").addEventListener("click", () => this.insertMoney(1000));
+    document.getElementById("btnIcReader").addEventListener("click", () => this.toggleIcReady());
+    document.getElementById("btnIcBuyMode").addEventListener("click", () => this.toggleIcReady());
+    document.getElementById("btnReturnLever").addEventListener("click", () => this.returnChange());
+    document.getElementById("btnReturnMoney").addEventListener("click", () => this.returnChange());
+
+    document.getElementById("chuteFlap").addEventListener("click", () => {
+      if (this.state.dispensedDrink) {
+        this.openVendModal(this.state.dispensedDrink);
+      } else if (this.state.mode === "complete") {
+        this.showToast("お金を入れて光ったボタンを押すと、ここからドリンクが出てきます！");
+      }
+    });
+
+    document.getElementById("btnCloseVendModal").addEventListener("click", () => this.closeVendModal());
+    document.getElementById("vendModalBackdrop").addEventListener("click", () => this.closeVendModal());
+
+    // Catalog modal events
+    document.getElementById("btnCloseCatalog").addEventListener("click", () => this.closeCatalogModal());
+    document.getElementById("catalogModalBackdrop").addEventListener("click", () => this.closeCatalogModal());
+    document.getElementById("catalogSearch").addEventListener("input", (e) => {
+      this.catalogCtx.query = e.target.value.trim().toLowerCase();
+      this.renderCatalogGrid();
+    });
+    document.querySelectorAll("#catalogFilters .cat-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this.catalogCtx.filter = btn.dataset.filter;
+        document.querySelectorAll("#catalogFilters .cat-pill").forEach((b) =>
+          b.classList.toggle("active", b === btn)
+        );
+        this.renderCatalogGrid();
+      });
+    });
+
+    const nameInput = document.getElementById("inputMachineName");
+    nameInput.addEventListener("input", () => {
+      this.state.machineName = nameInput.value.trim() || "俺の最強自販機 2026";
+      this.machineView.setMachineName(this.state.machineName);
+      this.saveState();
+    });
+    document.getElementById("machineNameplate").addEventListener("click", () => {
+      if (this.state.mode === "complete") {
+        document.querySelector('.side-tab[data-tab="edit"]').click();
+        nameInput.focus();
+        nameInput.select();
+      }
+    });
+
+    document.getElementById("btnSeasonWinter").addEventListener("click", () => this.applySeasonPreset("winter"));
+    document.getElementById("btnSeasonSummer").addEventListener("click", () => this.applySeasonPreset("summer"));
+
+    const hints = {
+      rival: "左の自販機で任意のドリンクをクリックすると、同カテゴリ候補や全200種カタログから自由に差し替えられます。",
+      swap: "同じ段の好きな2枠を順番にクリックすると、左右の配置を自由に入れ替えられます。",
+      temp: "下段のHOT/COLD対応ドリンクをクリックすると、「あったか〜い」⇔「つめた〜い」を個別に切り替えられます。",
+    };
+    document.querySelectorAll(".edit-mode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this.state.editMode = btn.dataset.editmode;
+        this.state.swapSelection = null;
+        document.querySelectorAll(".edit-mode-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        document.getElementById("editModeHint").textContent = hints[this.state.editMode];
+        this.renderAll();
+      });
+    });
+
+    document.getElementById("btnExportPng").addEventListener("click", async () => {
+      const analysis = analyzeMachine(this.state.slotsByTier, this.db.drinks);
+      this.showToast("高解像度ポスターを生成中...");
+      const dataUrl = await this.machineView.exportPosterPng(
+        {
+          slotsByTier: this.state.slotsByTier,
+          drinksById: this.db.drinks,
+          bodyTheme: this.state.bodyTheme,
+          machineName: this.state.machineName,
+        },
+        analysis
+      );
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = `my-jihanki-${Date.now()}.png`;
+      a.click();
+      this.showToast("自販機ポスター（PNG）を保存しました！");
+    });
+  }
+
+  setEnvironment(env, save = true) {
+    this.state.env = env;
+    document.body.classList.toggle("env-day", env === "day");
+    document.body.classList.toggle("env-night", env === "night");
+    document.getElementById("btnEnvDay").classList.toggle("active", env === "day");
+    document.getElementById("btnEnvNight").classList.toggle("active", env === "night");
+    if (save) this.saveState();
+  }
+
+  setBodyTheme(theme, save = true) {
+    this.state.bodyTheme = theme;
+    this.machineView.setBodyTheme(theme);
+    document.querySelectorAll(".swatch").forEach((s) => s.classList.toggle("active", s.dataset.body === theme));
+    if (save) this.saveState();
+  }
+
+  rerollCurrentMatchup() {
+    if (this.state.mode !== "build") return;
+    const matchup = this.db.matchups[this.state.currentStep];
+    if (!matchup) return;
+    const prev = this.state.drawnPairs[matchup.id];
+    this.state.drawnPairs[matchup.id] = this.drawPairForMatchup(matchup, prev);
+    vendingAudio.playButtonPress();
+    this.saveState();
+    this.renderAll();
+  }
+
+  pickChoice(choice) {
+    if (this.state.mode !== "build") return;
+    const matchup = this.db.matchups[this.state.currentStep];
+    if (!matchup) return;
+
+    const pair = this.state.drawnPairs[matchup.id] || [matchup.drink_a_id, matchup.drink_b_id];
+    const drinkId = choice === "A" ? pair[0] : pair[1];
+    const drink = this.db.drinks[drinkId];
+    if (!drink) return;
+
+    this.state.picks[matchup.id] = drinkId;
+    const cols = getColumnsForOrder(matchup.order_in_tier);
+
+    for (const c of cols) {
+      this.state.slotsByTier[matchup.tier][c] = {
+        tier: matchup.tier,
+        matchupId: matchup.id,
+        drinkId,
+        temp: drink.default_temp,
+      };
+    }
+
+    this.machineView.markRecentlyPlaced(matchup.tier, cols);
+    vendingAudio.playPlaceDrink();
+
+    this.state.currentStep += 1;
+    if (this.state.currentStep >= this.db.matchups.length) {
+      this.state.mode = "complete";
+      vendingAudio.playCompleteFanfare();
+      this.showToast("🎉 14列×3段（全42本）のマイ自販機が完成しました！");
+    }
+
+    this.saveState();
+    this.renderAll();
+  }
+
+  undoStep() {
+    if (this.state.currentStep <= 0) return;
+    this.state.currentStep -= 1;
+    const matchup = this.db.matchups[this.state.currentStep];
+    delete this.state.picks[matchup.id];
+    const cols = getColumnsForOrder(matchup.order_in_tier);
+    for (const c of cols) {
+      this.state.slotsByTier[matchup.tier][c] = null;
+    }
+    this.state.mode = "build";
+    this.saveState();
+    this.renderAll();
+  }
+
+  autoFillRemaining() {
+    if (this.state.mode !== "build") return;
+    for (let idx = this.state.currentStep; idx < this.db.matchups.length; idx++) {
+      const m = this.db.matchups[idx];
+      const pair = this.state.drawnPairs[m.id] || this.drawPairForMatchup(m);
+      this.state.drawnPairs[m.id] = pair;
+      const drinkId = Math.random() < 0.5 ? pair[0] : pair[1];
+      const drink = this.db.drinks[drinkId];
+      this.state.picks[m.id] = drinkId;
+      const cols = getColumnsForOrder(m.order_in_tier);
+      for (const c of cols) {
+        this.state.slotsByTier[m.tier][c] = {
+          tier: m.tier,
+          matchupId: m.id,
+          drinkId,
+          temp: drink.default_temp,
+        };
+      }
+    }
+    this.state.currentStep = this.db.matchups.length;
+    this.state.mode = "complete";
+    vendingAudio.playCompleteFanfare();
+    this.showToast("⚡ 全200種データベースから42本をランダム完成させました！");
+    this.saveState();
+    this.renderAll();
+  }
+
+  resetAll() {
+    this.state.mode = "build";
+    this.state.currentStep = 0;
+    this.state.picks = {};
+    this.state.drawnPairs = {};
+    this.state.slotsByTier = {
+      top: Array(14).fill(null),
+      middle: Array(14).fill(null),
+      bottom: Array(14).fill(null),
+    };
+    this.state.balance = 0;
+    this.state.icReady = false;
+    this.state.dispensedDrink = null;
+    this.state.vendedHistory = [];
+    this.state.swapSelection = null;
+    this.machineView.showDispensedInChute(null);
+    localStorage.removeItem(STORAGE_KEY);
+    this.ensureDrawnPairs();
+    this.renderAll();
+    this.showToast("新しい2択ラインナップをシャッフルしました！");
+  }
+
+  // ================= COMPLETE MODE INTERACTIONS =================
+  insertMoney(amount) {
+    if (this.state.mode !== "complete") {
+      this.showToast("まずは24回の2択を完了して自販機を完成させよう！");
+      return;
+    }
+    this.state.icReady = false;
+    this.state.balance = Math.min(2000, this.state.balance + amount);
+    if (amount >= 1000) vendingAudio.playBillInsert();
+    else vendingAudio.playCoinInsert();
+    this.renderAll();
+  }
+
+  toggleIcReady() {
+    if (this.state.mode !== "complete") {
+      this.showToast("まずは自販機を完成させてからタッチしよう！");
+      return;
+    }
+    this.state.icReady = !this.state.icReady;
+    vendingAudio.playIcTouch();
+    this.showToast(
+      this.state.icReady
+        ? "📱 ICタッチ待機中！好きなドリンクのボタンを押してください"
+        : "IC待機を解除しました"
+    );
+    this.renderAll();
+  }
+
+  returnChange() {
+    if (this.state.balance <= 0 && !this.state.icReady) return;
+    const refunded = this.state.balance;
+    this.state.balance = 0;
+    this.state.icReady = false;
+    vendingAudio.playCoinInsert();
+    this.showToast(refunded > 0 ? `おつり ¥${refunded} を返却しました` : "IC待機を解除しました");
+    this.renderAll();
+  }
+
+  handlePushButton(tier, idx) {
+    if (this.state.mode !== "complete") return;
+    const slot = this.state.slotsByTier[tier][idx];
+    if (!slot) return;
+    const drink = this.db.drinks[slot.drinkId];
+    if (!drink) return;
+
+    if (!this.state.icReady && this.state.balance < drink.price_yen) {
+      vendingAudio.playButtonPress();
+      this.showToast(`あと ¥${drink.price_yen - this.state.balance} 投入するか、ICタッチで購入できます！`);
+      return;
+    }
+
+    if (this.state.icReady) {
+      vendingAudio.playIcTouch();
+      this.state.icReady = false;
+    } else {
+      this.state.balance -= drink.price_yen;
+    }
+
+    vendingAudio.playVendDrop();
+    this.state.dispensedDrink = { ...drink, servedTemp: slot.temp };
+    this.state.vendedHistory.unshift(this.state.dispensedDrink);
+    this.machineView.showDispensedInChute(this.state.dispensedDrink);
+    this.renderAll();
+
+    setTimeout(() => {
+      if (this.state.dispensedDrink) {
+        this.openVendModal(this.state.dispensedDrink);
+      }
+    }, 520);
+  }
+
+  handleSlotClick(tier, idx) {
+    if (this.state.mode !== "complete") return;
+    const slot = this.state.slotsByTier[tier][idx];
+    if (!slot) return;
+
+    if (this.state.activeTab === "buy") {
+      this.handlePushButton(tier, idx);
+      return;
+    }
+
+    if (this.state.activeTab !== "edit") return;
+
+    if (this.state.editMode === "rival") {
+      this.openCatalogModal({
+        mode: "replace",
+        targetMatchupId: slot.matchupId,
+        targetTier: tier,
+        targetIndex: idx,
+      });
+    } else if (this.state.editMode === "swap") {
+      const sel = this.state.swapSelection;
+      if (!sel) {
+        this.state.swapSelection = { tier, index: idx };
+      } else if (sel.tier !== tier) {
+        this.showToast("同じ段（上段同士・中段同士・下段同士）で並べ替えできます");
+        this.state.swapSelection = { tier, index: idx };
+      } else if (sel.index === idx) {
+        this.state.swapSelection = null;
+      } else {
+        const arr = this.state.slotsByTier[tier];
+        [arr[sel.index], arr[idx]] = [arr[idx], arr[sel.index]];
+        this.state.swapSelection = null;
+        vendingAudio.playPlaceDrink();
+        this.showToast("棚の配置を入れ替えました！");
+        this.saveState();
+      }
+      this.renderAll();
+    } else if (this.state.editMode === "temp") {
+      const drink = this.db.drinks[slot.drinkId];
+      if (drink.temp_mode === "COLD") {
+        this.showToast(`${drink.short_name} はCOLD専用です`);
+        return;
+      }
+      if (drink.temp_mode === "HOT") {
+        this.showToast(`${drink.short_name} はHOT専用です`);
+        return;
+      }
+      slot.temp = slot.temp === "HOT" ? "COLD" : "HOT";
+      vendingAudio.playButtonPress();
+      this.showToast(`${drink.short_name} を ${slot.temp === "HOT" ? "あったか〜い" : "つめた〜い"} に切替！`);
+      this.saveState();
+      this.renderAll();
+    }
+  }
+
+  replaceMatchupDrink(matchupId, newDrinkId) {
+    const m = this.db.matchups.find((x) => x.id === matchupId);
+    const newDrink = this.db.drinks[newDrinkId];
+    if (!m || !newDrink) return;
+
+    this.state.picks[matchupId] = newDrinkId;
+    const placedIndices = [];
+
+    this.state.slotsByTier[m.tier].forEach((slot, i) => {
+      if (slot && slot.matchupId === matchupId) {
+        slot.drinkId = newDrinkId;
+        slot.temp = newDrink.default_temp;
+        placedIndices.push(i);
+      }
+    });
+
+    this.machineView.markRecentlyPlaced(m.tier, placedIndices);
+    vendingAudio.playPlaceDrink();
+    this.showToast(`「${newDrink.short_name}」に差し替えました！`);
+    this.saveState();
+    this.renderAll();
+  }
+
+  applySeasonPreset(season) {
+    for (const tier of ["top", "middle", "bottom"]) {
+      for (const slot of this.state.slotsByTier[tier]) {
+        if (!slot) continue;
+        const d = this.db.drinks[slot.drinkId];
+        if (season === "summer") {
+          if (d.temp_mode !== "HOT") slot.temp = "COLD";
+        } else {
+          slot.temp = d.default_temp;
+        }
+      }
+    }
+    vendingAudio.playButtonPress();
+    this.showToast(season === "summer" ? "❄ 真夏モード（下段コーヒーをCOLD化）" : "🔥 秋冬モード（下段HOT復活）");
+    this.saveState();
+    this.renderAll();
+  }
+
+  // ================= 200-DRINK CATALOG MODAL =================
+  openCatalogModal({ mode = "browse", targetMatchupId = null, targetTier = null, targetIndex = null }) {
+    this.catalogCtx = {
+      open: true,
+      mode,
+      targetMatchupId,
+      targetTier,
+      targetIndex,
+      filter: mode === "replace" && targetMatchupId ? "pool" : "all",
+      query: "",
+    };
+
+    const total = Object.keys(this.db.drinks).length;
+    const poolBtn = document.getElementById("catFilterPool");
+    poolBtn.classList.toggle("hidden", mode !== "replace");
+
+    if (mode === "replace" && targetMatchupId) {
+      const m = this.db.matchups.find((x) => x.id === targetMatchupId);
+      document.getElementById("catalogModalTitle").textContent = `「${m?.title || "スロット"}」の商品を差し替え`;
+      document.getElementById("catalogModalSubtitle").textContent =
+        "同カテゴリのおすすめ候補、または全200種から好きな実写ドリンクを選んでクリックしてください";
+    } else {
+      document.getElementById("catalogModalTitle").textContent = `全${total}種 リアル飲料図鑑`;
+      document.getElementById("catalogModalSubtitle").textContent =
+        "2024〜2026年の新商品・フレーバー違い・定番缶コーヒーまで全200商品を収録（実写ボトルDB）";
+    }
+
+    document.getElementById("catalogSearch").value = "";
+    document.querySelectorAll("#catalogFilters .cat-pill").forEach((b) =>
+      b.classList.toggle("active", b.dataset.filter === this.catalogCtx.filter)
+    );
+    document.getElementById("catalogModal").classList.remove("hidden");
+    this.renderCatalogGrid();
+  }
+
+  closeCatalogModal() {
+    this.catalogCtx.open = false;
+    document.getElementById("catalogModal").classList.add("hidden");
+  }
+
+  renderCatalogGrid() {
+    const allDrinks = Object.values(this.db.drinks);
+    const { filter, query, mode, targetMatchupId } = this.catalogCtx;
+    const currentId = targetMatchupId ? this.state.picks[targetMatchupId] : null;
+    const targetMatchup = targetMatchupId
+      ? this.db.matchups.find((x) => x.id === targetMatchupId)
+      : null;
+    const poolSet = new Set(targetMatchup?.pool_ids || []);
+
+    let list = allDrinks.filter((d) => {
+      if (filter === "pool" && poolSet.size > 0 && !poolSet.has(d.id)) return false;
+      if (filter === "new" && !d.is_new) return false;
+      if ((filter === "top" || filter === "middle" || filter === "bottom") && d.tier !== filter) return false;
+      if (query) {
+        const hay = `${d.name} ${d.short_name} ${d.brand} ${d.manufacturer} ${d.category} ${d.subcategory} ${d.market_rank_tag} ${d.sales_note}`.toLowerCase();
+        if (!hay.includes(query)) return false;
+      }
+      return true;
+    });
+
+    list.sort((a, b) => b.is_new - a.is_new || b.popularity_score - a.popularity_score);
+
+    document.getElementById("catalogCountBar").textContent =
+      `${list.length} / ${allDrinks.length} 商品を表示中${mode === "replace" ? "（クリックで差し替え）" : "（クリックで詳細）"}`;
+
+    const grid = document.getElementById("catalogGrid");
+    grid.innerHTML = "";
+    const frag = document.createDocumentFragment();
+
+    for (const d of list) {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "catalog-item" + (d.id === currentId ? " is-current" : "");
+      const isHot = d.default_temp === "HOT";
+      card.innerHTML = `
+        <div class="catalog-thumb">
+          <img src="${d.image_path}" alt="${d.name}" loading="lazy" />
+          ${d.is_new ? '<span class="catalog-new-pill">NEW</span>' : ""}
+          <span class="catalog-temp-pill ${isHot ? "hot" : "cold"}">${isHot ? "HOT" : "COLD"}</span>
+        </div>
+        <div class="catalog-item-name">${d.short_name}</div>
+        <div class="catalog-item-meta">
+          <span>${d.manufacturer}</span>
+          <span>${d.volume_label}</span>
+        </div>
+        <div class="catalog-item-price">
+          <span>¥${d.price_yen}</span>
+          <span class="catalog-item-action">${
+            mode === "replace" ? (d.id === currentId ? "採用中" : "採用する") : d.category
+          }</span>
+        </div>
+      `;
+      card.addEventListener("click", () => {
+        if (mode === "replace" && targetMatchupId) {
+          this.replaceMatchupDrink(targetMatchupId, d.id);
+          this.closeCatalogModal();
+        } else {
+          this.openVendModal({ ...d, servedTemp: d.default_temp }, true);
+        }
+      });
+      frag.appendChild(card);
+    }
+    grid.appendChild(frag);
+  }
+
+  openVendModal(drink, fromCatalog = false) {
+    const isHot = drink.servedTemp === "HOT";
+    const ribbon = document.getElementById("vendModalTemp");
+    ribbon.className = `modal-temp-ribbon ${isHot ? "hot" : "cold"}`;
+    ribbon.textContent = isHot ? "あったか〜い HOT" : "つめた〜い COLD";
+    document.getElementById("vendModalImg").src = drink.image_path;
+    document.getElementById("vendModalMaker").textContent = drink.manufacturer;
+    document.getElementById("vendModalVol").textContent = drink.volume_label;
+    document.getElementById("vendModalName").textContent = drink.name;
+    document.getElementById("vendModalNote").textContent = `${drink.market_rank_tag}｜${drink.sales_note}`;
+    document.getElementById("vendModalPrice").textContent = `¥${drink.price_yen}`;
+    document.getElementById("btnCloseVendModal").textContent = fromCatalog ? "閉じる" : "ゴクゴク飲む！";
+    document.getElementById("vendModal").classList.remove("hidden");
+  }
+
+  closeVendModal() {
+    document.getElementById("vendModal").classList.add("hidden");
+    this.state.dispensedDrink = null;
+    this.machineView.showDispensedInChute(null);
+  }
+
+  showToast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => el.classList.add("hidden"), 2800);
+  }
+
+  // ================= RENDER =================
+  renderAll() {
+    const isBuild = this.state.mode === "build";
+    const matchup = isBuild ? this.db.matchups[this.state.currentStep] : null;
+    const activeTier = matchup ? matchup.tier : null;
+    const targetIndices = matchup ? getColumnsForOrder(matchup.order_in_tier) : [];
+
+    this.machineView.setBodyTheme(this.state.bodyTheme);
+    this.machineView.setMachineName(this.state.machineName);
+    this.machineView.render({
+      slotsByTier: this.state.slotsByTier,
+      drinksById: this.db.drinks,
+      mode: this.state.mode,
+      activeTier,
+      targetIndices,
+      balance: this.state.balance,
+      icReady: this.state.icReady,
+      swapSelection: this.state.swapSelection,
+      editMode: this.state.editMode,
+    });
+
+    document.getElementById("buildView").classList.toggle("hidden", !isBuild);
+    document.getElementById("completeView").classList.toggle("hidden", isBuild);
+    document.getElementById("inputMachineName").value = this.state.machineName;
+
+    const hintEl = document.getElementById("stageHintText");
+    if (isBuild && matchup) {
+      const poolLen = (matchup.pool_ids || []).length || 2;
+      hintEl.textContent = `${TIER_LABELS[matchup.tier]} ${matchup.order_in_tier}/8：全${poolLen}種候補から2択を出題中（${
+        matchup.lanes_in_final === 2 ? "同じものが2本並びます" : "1レーンのアクセント枠"
+      }／Rキーで別候補）`;
+      this.renderBuildCard(matchup);
+    } else {
+      hintEl.textContent =
+        this.state.activeTab === "buy"
+          ? "🪙 お金を入れるかICタッチして、自販機の光ったボタンから実際に購入できます！"
+          : this.state.activeTab === "edit"
+          ? "🛠 左の自販機スロットをクリックして、全200種カタログから入替・並べ替え・HOT/COLD切替ができます"
+          : "📊 全42枠のラインナップを日本の実売データ基準で分析中";
+      this.renderCompleteView();
+    }
+  }
+
+  renderBuildCard(matchup) {
+    const stepNum = this.state.currentStep + 1;
+    document.getElementById("stepBadge").textContent = `STEP ${String(stepNum).padStart(2, "0")} / 24`;
+    document.getElementById("tierPill").textContent = `${TIER_LABELS[matchup.tier]} ${matchup.order_in_tier} / 8`;
+
+    const doneTop = Math.min(8, this.state.currentStep);
+    const doneMid = Math.max(0, Math.min(8, this.state.currentStep - 8));
+    const doneBot = Math.max(0, Math.min(8, this.state.currentStep - 16));
+    document.getElementById("progTop").style.width = `${(doneTop / 8) * 100}%`;
+    document.getElementById("progMid").style.width = `${(doneMid / 8) * 100}%`;
+    document.getElementById("progBot").style.width = `${(doneBot / 8) * 100}%`;
+
+    document.getElementById("laneBadge").textContent =
+      matchup.lanes_in_final === 2 ? "同じものを2本配置（2レーン）" : "アクセント枠（1レーン）";
+    const poolLen = (matchup.pool_ids || []).length || 2;
+    document.getElementById("poolCountBadge").textContent = `候補プール ${poolLen}種`;
+    document.getElementById("matchupTitle").textContent = matchup.title;
+    document.getElementById("matchupSubtitle").textContent = matchup.subtitle;
+
+    const pair = this.state.drawnPairs[matchup.id] || [matchup.drink_a_id, matchup.drink_b_id];
+    const drinkA = this.db.drinks[pair[0]];
+    const drinkB = this.db.drinks[pair[1]];
+    this.fillCard("A", drinkA);
+    this.fillCard("B", drinkB);
+
+    document.getElementById("btnUndo").disabled = this.state.currentStep === 0;
+  }
+
+  fillCard(suffix, drink) {
+    document.getElementById(`img${suffix}`).src = drink.image_path;
+    document.getElementById(`img${suffix}`).alt = drink.name;
+    document.getElementById(`new${suffix}`).classList.toggle("hidden", !drink.is_new);
+    const tempEl = document.getElementById(`temp${suffix}`);
+    const isHot = drink.default_temp === "HOT";
+    tempEl.className = `card-temp-badge ${isHot ? "hot" : "cold"}`;
+    tempEl.textContent = isHot ? "HOT" : "COLD";
+    document.getElementById(`maker${suffix}`).textContent = drink.manufacturer;
+    document.getElementById(`vol${suffix}`).textContent = drink.volume_label;
+    document.getElementById(`name${suffix}`).textContent = drink.name;
+    document.getElementById(`price${suffix}`).textContent = `¥${drink.price_yen}`;
+    document.getElementById(`rank${suffix}`).textContent = drink.market_rank_tag;
+    document.getElementById(`note${suffix}`).textContent = drink.sales_note;
+  }
+
+  renderCompleteView() {
+    const analysis = analyzeMachine(this.state.slotsByTier, this.db.drinks);
+    if (!analysis) return;
+
+    document.getElementById("archetypeTitle").textContent = analysis.archetype.title;
+    document.getElementById("archetypeDesc").textContent = analysis.archetype.desc;
+
+    document.getElementById("walletBalance").textContent = this.state.icReady
+      ? "IC 待機中"
+      : `¥${this.state.balance}`;
+    document.getElementById("btnIcBuyMode").classList.toggle("active", this.state.icReady);
+    document.getElementById("vendedCount").textContent = String(this.state.vendedHistory.length);
+
+    const histEl = document.getElementById("vendedHistory");
+    if (this.state.vendedHistory.length === 0) {
+      histEl.innerHTML = '<div class="empty-note">まだ購入していません。お金を入れてボタンを押してみよう！</div>';
+    } else {
+      histEl.innerHTML = "";
+      for (const d of this.state.vendedHistory.slice(0, 12)) {
+        const row = document.createElement("div");
+        row.className = "vended-row";
+        row.innerHTML = `
+          <img src="${d.image_path}" alt="" />
+          <span class="vr-name">${d.short_name}</span>
+          <span class="vr-price">¥${d.price_yen}</span>
+        `;
+        histEl.appendChild(row);
+      }
+    }
+
+    const listEl = document.getElementById("pickedSummaryList");
+    listEl.innerHTML = "";
+    for (const m of this.db.matchups) {
+      const drinkId = this.state.picks[m.id] || m.drink_a_id;
+      const d = this.db.drinks[drinkId];
+      if (!d) continue;
+      const item = document.createElement("div");
+      item.className = "picked-item";
+      item.innerHTML = `
+        <img src="${d.image_path}" alt="" />
+        <span class="pi-name">[${TIER_LABELS[m.tier]}] ${d.short_name} ${m.lanes_in_final === 2 ? "×2" : "×1"}</span>
+      `;
+      const swapBtn = document.createElement("button");
+      swapBtn.type = "button";
+      swapBtn.className = "pi-swap";
+      swapBtn.textContent = "📚 変更";
+      swapBtn.addEventListener("click", () => {
+        this.openCatalogModal({
+          mode: "replace",
+          targetMatchupId: m.id,
+          targetTier: m.tier,
+        });
+      });
+      item.appendChild(swapBtn);
+      listEl.appendChild(item);
+    }
+
+    document.getElementById("statRevenue").textContent = `¥${analysis.estimatedMonthlyRevenue.toLocaleString()}`;
+    document.getElementById("statAvgPrice").textContent = `¥${analysis.avgPrice}`;
+    document.getElementById("statSugarFree").textContent = `${analysis.sugarFreePct}%`;
+    document.getElementById("statTempRatio").textContent = `${analysis.hotCount} / ${analysis.coldCount}`;
+
+    const catEl = document.getElementById("statCategoryBars");
+    catEl.innerHTML = "";
+    for (const c of analysis.categories) {
+      const row = document.createElement("div");
+      row.className = "sbar-row";
+      row.innerHTML = `
+        <span class="sbar-name">${c.name}</span>
+        <div class="sbar-track"><div class="sbar-fill" style="width:${c.pct}%;background:${c.color}"></div></div>
+        <span class="sbar-val">${c.count}本</span>
+      `;
+      catEl.appendChild(row);
+    }
+
+    const makerEl = document.getElementById("statMakerBars");
+    makerEl.innerHTML = "";
+    for (const mk of analysis.makers) {
+      const row = document.createElement("div");
+      row.className = "sbar-row";
+      row.innerHTML = `
+        <span class="sbar-name">${mk.name}</span>
+        <div class="sbar-track"><div class="sbar-fill" style="width:${mk.pct}%;background:#38bdf8"></div></div>
+        <span class="sbar-val">${mk.count}本</span>
+      `;
+      makerEl.appendChild(row);
+    }
+  }
+}
+
+const app = new VendingMakerApp();
+app.init();

@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Node
+node_modules/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+
+# Dev QA contact sheets
+data/qa/
